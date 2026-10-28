@@ -90,3 +90,15 @@ test('portrait remains visible in dark mode on a phone-sized viewport', async ({
   expect(opacity).toBeGreaterThan(0.2);
   await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
 });
+
+
+test('footer remains visible above the portrait backdrop at the end of the page', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 873 });
+  await page.goto('/');
+  const footer = page.getByRole('contentinfo');
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer).toBeVisible();
+  await expect(footer.getByText('Onoja Monday Ojonugba — Software Engineer')).toBeVisible();
+  await expect(footer.getByText(/All rights reserved/)).toBeVisible();
+  await expect(footer).toHaveCSS('z-index', '10');
+});
