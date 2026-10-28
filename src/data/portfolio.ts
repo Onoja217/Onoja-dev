@@ -181,7 +181,7 @@ export const projects: Project[] = [
       'A professional digital platform showcasing software development services, project work, and digital solutions.',
     status: 'live',
     technologies: ['Frontend engineering', 'Web development', 'Integration', 'Deployment'],
-    website: 'https://stonez-digital-platform.vercel.app',
+    website: 'https://stonez-digital-platform.pages.dev/',
     repository: 'https://github.com/Stonez-Digital/Stonez-Digital-Platform',
     cover: 'stonez-digital',
     caseStudy: {
@@ -199,7 +199,7 @@ export const projects: Project[] = [
         'Deploying and maintaining the live site.',
       ],
       architecture:
-        'A frontend web application deployed to Vercel, organized to present services and project work clearly, with responsive layouts and fast loading across devices.',
+        'A frontend web application deployed to Cloudflare Pages, organized to present services and project work clearly, with responsive layouts and fast loading across devices.',
       challenges:
         'Keeping the presentation clean and professional while covering several service areas. The focus is on clear communication of capability rather than dense marketing copy.',
       testing:
