@@ -35,5 +35,11 @@ jobs:
       - name: TypeScript typecheck
         run: npm run typecheck
 
+      - name: Portfolio data regression tests
+        run: npm test
+
       - name: Production build
         run: npm run build
+
+      - name: Validate Cloudflare Workers configuration
+        run: npx --yes wrangler@4.154.0 deploy --dry-run
