@@ -1,0 +1,187 @@
+import { Link, useParams } from '@/lib/router';
+import {
+  ArrowLeft,
+  ExternalLink,
+  Github,
+  Target,
+  Crosshair,
+  UserCog,
+  Cpu,
+  AlertTriangle,
+  FlaskConical,
+  Server,
+  CircleDot,
+} from 'lucide-react';
+import { projects } from '@/data/portfolio';
+import { ProjectStatusBadge } from '@/components/ProjectStatusBadge';
+import { Contact } from '@/components/Contact';
+import { NotFound } from '@/pages/NotFound';
+
+export function ProjectDetailPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const project = projects.find((p) => p.slug === slug);
+
+  if (!project) return <NotFound />;
+
+  return (
+    <article className="pt-24">
+      {/* Header */}
+      <header className="border-b border-navy-200/70 bg-white dark:border-navy-800/70 dark:bg-navy-900/40">
+        <div className="container-content py-12 sm:py-16">
+          <Link
+            to="/#projects"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-500 transition-colors hover:text-accent-600 dark:text-navy-400 dark:hover:text-accent-400"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to projects
+          </Link>
+
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <ProjectStatusBadge status={project.status} />
+          </div>
+          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-navy-900 dark:text-navy-50 sm:text-4xl">
+            {project.title}
+          </h1>
+          <p className="mt-2 text-lg font-medium text-accent-600 dark:text-accent-400">
+            {project.tagline}
+          </p>
+          <p className="mt-4 max-w-2xl text-navy-600 dark:text-navy-300">
+            {project.description}
+          </p>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            {project.website && (
+              <a
+                href={project.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary"
+              >
+                <ExternalLink className="h-4 w-4" /> Live Demo
+              </a>
+            )}
+            <a
+              href={project.repository}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary"
+            >
+              <Github className="h-4 w-4" /> Source Code
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <div className="container-content py-14 sm:py-16">
+        {/* Technologies */}
+        <div className="card-surface p-6 sm:p-8">
+          <div className="flex items-center gap-2.5">
+            <Cpu className="h-5 w-5 text-accent-600 dark:text-accent-400" />
+            <h2 className="text-lg font-semibold text-navy-900 dark:text-navy-50">Technologies</h2>
+          </div>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {project.technologies.map((tech) => (
+              <li
+                key={tech}
+                className="rounded-lg bg-navy-100/70 px-3 py-1.5 text-sm font-medium text-navy-700 dark:bg-navy-800/70 dark:text-navy-200"
+              >
+                {tech}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Case study sections */}
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <CaseStudyBlock icon={AlertTriangle} title="Problem or need">
+            <p>{project.caseStudy.problem}</p>
+          </CaseStudyBlock>
+
+          <CaseStudyBlock icon={Target} title="Objectives">
+            <ul className="space-y-2">
+              {project.caseStudy.objectives.map((obj) => (
+                <li key={obj} className="flex items-start gap-2.5">
+                  <Crosshair className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" />
+                  <span>{obj}</span>
+                </li>
+              ))}
+            </ul>
+          </CaseStudyBlock>
+
+          <CaseStudyBlock icon={UserCog} title="My role & contributions">
+            <ul className="space-y-2">
+              {project.caseStudy.role.map((r) => (
+                <li key={r} className="flex items-start gap-2.5">
+                  <CircleDot className="mt-1 h-3.5 w-3.5 shrink-0 text-accent-500" />
+                  <span>{r}</span>
+                </li>
+              ))}
+            </ul>
+          </CaseStudyBlock>
+
+          <CaseStudyBlock icon={Server} title="Architecture & implementation">
+            <p>{project.caseStudy.architecture}</p>
+          </CaseStudyBlock>
+
+          <CaseStudyBlock icon={AlertTriangle} title="Challenges & resolutions">
+            <p>{project.caseStudy.challenges}</p>
+          </CaseStudyBlock>
+
+          <CaseStudyBlock icon={FlaskConical} title="Testing, security & quality">
+            <p>{project.caseStudy.testing}</p>
+          </CaseStudyBlock>
+        </div>
+
+        {/* Status note */}
+        <div className="card-surface mt-6 p-6 sm:p-8">
+          <h2 className="text-lg font-semibold text-navy-900 dark:text-navy-50">Current status</h2>
+          <p className="mt-3 text-navy-600 dark:text-navy-300">
+            <span className="font-semibold">
+              {project.status === 'live'
+                ? 'Live and deployed.'
+                : project.status === 'in-development'
+                ? 'In development.'
+                : 'Pilot-readiness validation.'}
+            </span>{' '}
+            {project.status === 'live'
+              ? 'This project is publicly accessible and actively maintained.'
+              : project.status === 'in-development'
+              ? 'This project is under active development. No production deployment or community pilot is claimed until milestones are completed and verified.'
+              : 'This project is being validated for pilot readiness. Claims about real-world usage are not made until validation is complete.'}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            {project.website && (
+              <a href={project.website} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+                <ExternalLink className="h-4 w-4" /> {project.website.replace('https://', '')}
+              </a>
+            )}
+            <a href={project.repository} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+              <Github className="h-4 w-4" /> View repository
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <Contact />
+    </article>
+  );
+}
+
+type BlockProps = {
+  icon: typeof Server;
+  title: string;
+  children: React.ReactNode;
+};
+
+function CaseStudyBlock({ icon: Icon, title, children }: BlockProps) {
+  return (
+    <div className="card-surface p-6 sm:p-8">
+      <div className="flex items-center gap-2.5">
+        <Icon className="h-5 w-5 text-accent-600 dark:text-accent-400" />
+        <h2 className="text-lg font-semibold text-navy-900 dark:text-navy-50">{title}</h2>
+      </div>
+      <div className="mt-4 space-y-2 text-sm leading-relaxed text-navy-600 dark:text-navy-300">
+        {children}
+      </div>
+    </div>
+  );
+}

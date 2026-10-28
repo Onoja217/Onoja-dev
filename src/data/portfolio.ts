@@ -1,0 +1,272 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  Code2,
+  Terminal,
+  Server,
+  Database,
+  ShieldCheck,
+} from 'lucide-react';
+
+export type SkillCategory = {
+  title: string;
+  icon: LucideIcon;
+  skills: string[];
+};
+
+export const skillCategories: SkillCategory[] = [
+  {
+    title: 'Programming Languages',
+    icon: Code2,
+    skills: ['Go (Golang)', 'TypeScript', 'Python'],
+  },
+  {
+    title: 'Development Tools',
+    icon: Terminal,
+    skills: ['Git', 'GitHub', 'Linux', 'Command-line workflows'],
+  },
+  {
+    title: 'Backend & APIs',
+    icon: Server,
+    skills: [
+      'REST API development',
+      'Backend service development',
+      'API integration',
+      'Authentication & authorization',
+    ],
+  },
+  {
+    title: 'Databases & Cloud',
+    icon: Database,
+    skills: ['PostgreSQL', 'Supabase', 'Cloud deployment', 'Cloudflare & Render'],
+  },
+  {
+    title: 'Security & Quality',
+    icon: ShieldCheck,
+    skills: [
+      'Cybersecurity fundamentals',
+      'Access-control testing',
+      'Application debugging',
+      'Automated testing & deployment',
+    ],
+  },
+];
+
+export type ProjectStatus = 'live' | 'in-development' | 'pilot-validation';
+
+export type Project = {
+  slug: string;
+  title: string;
+  tagline: string;
+  description: string;
+  status: ProjectStatus;
+  technologies: string[];
+  website?: string;
+  repository: string;
+  cover: string;
+  caseStudy: {
+    problem: string;
+    objectives: string[];
+    role: string[];
+    architecture: string;
+    challenges: string;
+    testing: string;
+  };
+};
+
+export const projects: Project[] = [
+  {
+    slug: 'aije',
+    title: 'AIJE',
+    tagline: 'Community safety & incident reporting',
+    description:
+      'A community-focused technology project intended to support incident reporting, emergency communication, and community safety through digital tools.',
+    status: 'in-development',
+    technologies: ['TypeScript', 'REST APIs', 'Backend integration', 'Notifications'],
+    repository: 'https://github.com/Onoja217/AIJE-Development-Roadmap',
+    cover: 'community-safety',
+    caseStudy: {
+      problem:
+        'Communities need accessible, dependable digital tools to report incidents and coordinate emergency communication. Existing channels are often informal, slow, or lack structure.',
+      objectives: [
+        'Provide a structured incident reporting workflow.',
+        'Support emergency communication between community members.',
+        'Build a backend that can receive, store, and route reports reliably.',
+        'Keep the interface accessible to a wide range of users.',
+      ],
+      role: [
+        'Designing the reporting workflow and data model.',
+        'Building backend integration for receiving and storing reports.',
+        'Defining notification and communication pathways.',
+        'Documenting the development roadmap and validation plan.',
+      ],
+      architecture:
+        'The project is organized around a reporting workflow that flows from a user-facing form into a backend service, where reports are validated, stored, and surfaced for follow-up. The roadmap repository tracks milestones and validation steps before broader rollout.',
+      challenges:
+        'Balancing ease of use with the reliability required for safety-related reporting. The design emphasizes clear workflows and validation before any community pilot, rather than assuming production readiness.',
+      testing:
+        'Validation is currently focused on workflow correctness, input handling, and backend integration. No community pilot is operational until the roadmap milestones are completed and verified.',
+    },
+  },
+  {
+    slug: 'school-management-platform',
+    title: 'School Management Platform',
+    tagline: 'Educational administration & student workflows',
+    description:
+      'A school management application designed to support educational administration, user roles, student enrollment, attendance, assessments, academic results, and related school workflows.',
+    status: 'pilot-validation',
+    technologies: ['TypeScript', 'Role-based access', 'PostgreSQL', 'Frontend integration'],
+    repository: 'https://github.com/Stonez-Digital/user-management-app',
+    cover: 'school-management',
+    caseStudy: {
+      problem:
+        'Schools need a single system to manage students, staff, attendance, assessments, and results across different roles, without relying on fragmented manual processes.',
+      objectives: [
+        'Support user roles and role-based access for staff and administrators.',
+        'Manage student enrollment, attendance, and assessments.',
+        'Store and surface academic results reliably.',
+        'Integrate the frontend with a persistent backend and database.',
+      ],
+      role: [
+        'Implementing frontend and backend integration.',
+        'Designing role-based access control for different user types.',
+        'Building and managing the database schema for school records.',
+        'Testing functionality and preparing the platform for pilot validation.',
+      ],
+      architecture:
+        'A role-aware application where each user type sees the actions available to them. The frontend communicates with a backend that enforces roles and persists records in a relational database, keeping enrollment, attendance, and results linked to the right entities.',
+      challenges:
+        'Modeling role-based permissions so that staff and administrators each have the correct, limited set of actions. The platform is being validated for pilot readiness rather than treated as finalized.',
+      testing:
+        'Testing covers role-based access, data entry flows, and error handling. The focus during this phase is confirming that the right users can perform the right actions and that records persist correctly.',
+    },
+  },
+  {
+    slug: 'career-care-center',
+    title: 'Career Care Center',
+    tagline: 'Career development platform',
+    description:
+      'A digital platform supporting career development and opportunities for interns, mentors, volunteers, and administrators.',
+    status: 'live',
+    technologies: ['Web application', 'Frontend engineering', 'Integration', 'Deployment'],
+    website: 'https://careercarecenter.com.ng/',
+    repository: 'https://github.com/Stonez-Digital/career-care-center',
+    cover: 'career-care',
+    caseStudy: {
+      problem:
+        'Interns, mentors, volunteers, and administrators need a shared space to coordinate career development opportunities, but these groups are often disconnected by scattered tools and manual coordination.',
+      objectives: [
+        'Bring interns, mentors, volunteers, and administrators onto one platform.',
+        'Surface career development opportunities clearly.',
+        'Provide an accessible, deployed web experience.',
+        'Integrate frontend interfaces with backend services.',
+      ],
+      role: [
+        'Contributing to web application development and frontend engineering.',
+        'Integrating services and supporting the deployed platform.',
+        'Helping maintain the live site at careercarecenter.com.ng.',
+      ],
+      architecture:
+        'A deployed web application with distinct areas for each user group. Frontend interfaces connect to backend services that manage users, roles, and opportunity data, with the live site publicly accessible.',
+      challenges:
+        'Supporting several user types with different needs while keeping the platform usable and deployed. Coordination across roles required careful attention to what each group can see and do.',
+      testing:
+        'The platform is live and deployed. Ongoing work focuses on maintaining reliability and validating that each role flows work as expected in production.',
+    },
+  },
+  {
+    slug: 'stonez-digital-platform',
+    title: 'Stonez Digital Platform',
+    tagline: 'Software services & digital solutions',
+    description:
+      'A professional digital platform showcasing software development services, project work, and digital solutions.',
+    status: 'live',
+    technologies: ['Frontend engineering', 'Web development', 'Integration', 'Deployment'],
+    website: 'https://stonez-digital-platform.vercel.app',
+    repository: 'https://github.com/Stonez-Digital/Stonez-Digital-Platform',
+    cover: 'stonez-digital',
+    caseStudy: {
+      problem:
+        'A software development practice needs a clear, professional online presence to present services, project work, and digital solutions to potential clients and collaborators.',
+      objectives: [
+        'Present software development services and project work professionally.',
+        'Demonstrate web application development and deployment capability.',
+        'Provide a fast, responsive, publicly accessible site.',
+        'Integrate services and content into a cohesive experience.',
+      ],
+      role: [
+        'Building the frontend and overall web application.',
+        'Integrating content and services into the platform.',
+        'Deploying and maintaining the live site.',
+      ],
+      architecture:
+        'A frontend web application deployed to Vercel, organized to present services and project work clearly, with responsive layouts and fast loading across devices.',
+      challenges:
+        'Keeping the presentation clean and professional while covering several service areas. The focus is on clear communication of capability rather than dense marketing copy.',
+      testing:
+        'The platform is live and deployed. Verification covers responsive layouts, link integrity, and that the deployed site loads and reads correctly across devices.',
+    },
+  },
+];
+
+export type Certification = {
+  title: string;
+  issuer: string;
+  date?: string;
+  link?: string;
+};
+
+export const certifications: Certification[] = [
+  { title: 'AI Fundamentals', issuer: 'IBM', date: undefined, link: undefined },
+  { title: 'Cybersecurity Fundamentals', issuer: 'IBM', date: undefined, link: undefined },
+];
+
+export const profile = {
+  name: 'Onoja Monday Ojonugba',
+  headline: 'Software Engineer | Go, TypeScript, Python, APIs & Cloud Applications',
+  summary:
+    'I build practical software solutions, backend services, and web applications designed to solve real-world problems.',
+  email: 'onojamondayojonugba@gmail.com',
+  github: 'https://github.com/Onoja217',
+  githubHandle: 'Onoja217',
+  linkedin: undefined as string | undefined,
+  cvPath: undefined as string | undefined,
+};
+
+export const engineeringSteps = [
+  {
+    step: '01',
+    title: 'Understand the problem',
+    description:
+      'Define the requirements clearly and understand the real-world problem before writing any code.',
+  },
+  {
+    step: '02',
+    title: 'Plan architecture & data flow',
+    description:
+      'Map out the system architecture, data flow, and how components will interact before building.',
+  },
+  {
+    step: '03',
+    title: 'Build maintainable components',
+    description:
+      'Implement clean, modular application components that are easy to understand and change.',
+  },
+  {
+    step: '04',
+    title: 'Integrate APIs & databases',
+    description:
+      'Connect backend services, APIs, and databases so data moves reliably across the system.',
+  },
+  {
+    step: '05',
+    title: 'Test functionality & permissions',
+    description:
+      'Test features, error handling, and access controls to confirm the system behaves correctly.',
+  },
+  {
+    step: '06',
+    title: 'Deploy, monitor & improve',
+    description:
+      'Ship the application, monitor its behavior in production, and improve it based on what you learn.',
+  },
+];
