@@ -53,3 +53,15 @@ test('homepage includes a decorative portrait backdrop that responds to scrollin
   await expect(backdrop).toHaveAttribute('aria-hidden', 'true');
   await expect(backdrop.locator('img')).toHaveAttribute('src', '/profile-photo.jpg');
 });
+
+
+test('portrait backdrop remains visible in dark mode', async ({ page }) => {
+  await page.addInitScript(() => {
+    document.documentElement.classList.add('dark');
+  });
+  await page.goto('/');
+  const portrait = page.getByTestId('scroll-portrait-backdrop').locator('img');
+  await expect(portrait).toBeVisible();
+  await expect(portrait).toHaveCSS('opacity', '0.3');
+  await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
+});
