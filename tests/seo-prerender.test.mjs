@@ -22,7 +22,7 @@ test('build generates crawlable, project-specific metadata and direct-route HTML
       '<meta name="twitter:description" content="Home description" />',
       '<meta name="twitter:image" content="/og-cover.svg" />',
       '</head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>'
-    ].join('\\n');
+    ].join(String.fromCharCode(10));
     await writeFile(join(temporaryDirectory, 'index.html'), template);
     const generated = await prerenderProjectPages(temporaryDirectory);
     assert.equal(generated.length, projects.length);
