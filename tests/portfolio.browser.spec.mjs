@@ -44,3 +44,12 @@ test('content remains visible when IntersectionObserver is unavailable', async (
   await expect(revealSection).toBeVisible();
   await expect(revealSection).toHaveCSS('opacity', '1');
 });
+
+
+test('homepage includes a decorative portrait backdrop that responds to scrolling', async ({ page }) => {
+  await page.goto('/');
+  const backdrop = page.getByTestId('scroll-portrait-backdrop');
+  await expect(backdrop).toBeAttached();
+  await expect(backdrop).toHaveAttribute('aria-hidden', 'true');
+  await expect(backdrop.locator('img')).toHaveAttribute('src', '/profile-photo.jpg');
+});
