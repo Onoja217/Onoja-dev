@@ -11,29 +11,40 @@ function escapeHtml(value) {
 }
 
 function setMeta(html, attribute, key, content) {
-  const tagPattern = new RegExp('<meta\\\\b(?=[^>]*\\\\b' + attribute + '=["\\']' + key + '["\\'])[^>]*>', 'i');
-  const existing = html.match(tagPattern);
-  const escapedContent = escapeHtml(content);
-  if (existing) {
-    const updated = existing[0].replace(/\\bcontent=(["'])[^"']*\\1/i, 'content="' + escapedContent + '"');
-    if (updated === existing[0] && !/\\bcontent=/i.test(existing[0])) {
-      return html.replace(existing[0], existing[0].replace(/\\s*\\/?>$/, '') + ' content="' + escapedContent + '" />');
+  const marker = attribute + '="' + key + '"';
+  let cursor = 0;
+  while ((cursor = html.indexOf('<meta', cursor)) !== -1) {
+    const end = html.indexOf('>', cursor);
+    if (end === -1) break;
+    const tag = html.slice(cursor, end + 1);
+    if (tag.includes(marker)) {
+      const escapedContent = escapeHtml(content);
+      const contentPattern = new RegExp('content="[^"]*"');
+      if (contentPattern.test(tag)) {
+        return html.slice(0, cursor) + tag.replace(contentPattern, 'content="' + escapedContent + '"') + html.slice(end + 1);
+      }
+      return html.slice(0, end) + ' content="' + escapedContent + '"' + html.slice(end);
     }
-    return html.replace(existing[0], updated);
+    cursor = end + 1;
   }
-  return html.replace('</head>', '  <meta ' + attribute + '="' + key + '" content="' + escapedContent + '" />\\n  </head>');
+  return html.replace('</head>', '  <meta ' + attribute + '="' + key + '" content="' + escapeHtml(content) + '" />' + String.fromCharCode(10) + '  </head>');
 }
 
 function setTitle(html, title) {
   const safeTitle = escapeHtml(title);
-  if (html.includes('<title>')) return html.replace(/<title>[\\s\\S]*?<\\/title>/i, '<title>' + safeTitle + '</title>');
-  return html.replace('</head>', '  <title>' + safeTitle + '</title>\\n  </head>');
+  const start = html.indexOf('<title>');
+  if (start !== -1) {
+    const end = html.indexOf('</title>', start);
+    if (end !== -1) return html.slice(0, start) + '<title>' + safeTitle + '</title>' + html.slice(end + 8);
+  }
+  return html.replace('</head>', '  <title>' + safeTitle + '</title>' + String.fromCharCode(10) + '  </head>');
 }
 
 function addCrawlableSummary(html, title, description) {
+  const root = '<div id="root"></div>';
   const rootFallback = '<main data-prerendered-summary="true"><h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(description) + '</p><p><a href="/">View all projects</a></p></main>';
-  if (!html.includes('<div id="root"></div>')) throw new Error('Expected an empty React root in the Vite HTML template');
-  return html.replace('<div id="root"></div>', '<div id="root">' + rootFallback + '</div>');
+  if (!html.includes(root)) throw new Error('Expected an empty React root in the Vite HTML template');
+  return html.replace(root, '<div id="root">' + rootFallback + '</div>');
 }
 
 export function renderProjectHtml(template, project) {
