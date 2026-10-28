@@ -82,7 +82,7 @@ test('Android-sized viewport has no horizontal overflow and keeps navigation usa
 test('portrait remains visible in dark mode on a phone-sized viewport', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 873 });
   await page.addInitScript(() => {
-    document.documentElement.classList.add('dark');
+    window.localStorage.setItem('portfolio-theme', 'dark');
   });
   await page.goto('/');
   const portrait = page.getByTestId('scroll-portrait-backdrop').locator('img');
