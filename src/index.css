@@ -95,3 +95,81 @@
     scroll-behavior: auto;
   }
 }
+
+
+/* Low-contrast portrait backdrop that subtly reframes as visitors scroll. */
+.scroll-portrait-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+  background: linear-gradient(120deg, rgb(248 250 252 / 0.82), rgb(248 250 252 / 0.45));
+}
+
+.scroll-portrait-backdrop__image {
+  position: absolute;
+  top: 50%;
+  right: max(-8rem, calc((100vw - 1500px) / 2));
+  width: min(76vw, 760px);
+  height: 118vh;
+  max-width: none;
+  object-fit: cover;
+  object-position: 72% center;
+  filter: saturate(0.82);
+  transform-origin: center;
+  will-change: opacity, transform, object-position;
+  transition: opacity 180ms linear;
+  mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.35) 18%, black 54%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.35) 18%, black 54%, transparent 100%);
+}
+
+.scroll-portrait-backdrop__wash {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(248 250 252 / 0.9) 0%, rgb(248 250 252 / 0.68) 42%, rgb(248 250 252 / 0.25) 100%),
+    linear-gradient(180deg, rgb(248 250 252 / 0.15), rgb(248 250 252 / 0.48));
+}
+
+.dark .scroll-portrait-backdrop {
+  background: linear-gradient(120deg, rgb(2 6 23 / 0.74), rgb(2 6 23 / 0.45));
+}
+
+.dark .scroll-portrait-backdrop__image {
+  filter: saturate(0.72) brightness(0.74);
+}
+
+.dark .scroll-portrait-backdrop__wash {
+  background:
+    linear-gradient(90deg, rgb(2 6 23 / 0.94) 0%, rgb(2 6 23 / 0.76) 42%, rgb(2 6 23 / 0.32) 100%),
+    linear-gradient(180deg, rgb(2 6 23 / 0.2), rgb(2 6 23 / 0.55));
+}
+
+@media (max-width: 640px) {
+  .scroll-portrait-backdrop__image {
+    right: -7rem;
+    width: 108vw;
+    height: 92vh;
+    opacity: 0.1;
+    mask-image: linear-gradient(to left, black 0%, rgb(0 0 0 / 0.65) 42%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to left, black 0%, rgb(0 0 0 / 0.65) 42%, transparent 100%);
+  }
+
+  .scroll-portrait-backdrop__wash {
+    background: linear-gradient(90deg, rgb(248 250 252 / 0.78), rgb(248 250 252 / 0.56));
+  }
+
+  .dark .scroll-portrait-backdrop__wash {
+    background: linear-gradient(90deg, rgb(2 6 23 / 0.84), rgb(2 6 23 / 0.64));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-portrait-backdrop__image {
+    transform: translate3d(0, -50%, 0) scale(1.04) !important;
+    transition: none;
+    will-change: auto;
+  }
+}
