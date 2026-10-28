@@ -55,7 +55,7 @@ test('homepage includes a decorative portrait backdrop that responds to scrollin
 test('portrait backdrop remains visible in dark mode', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(() => {
-    document.documentElement.classList.add('dark');
+    window.localStorage.setItem('portfolio-theme', 'dark');
   });
   await page.goto('/');
   const portrait = page.getByTestId('scroll-portrait-backdrop').locator('img');
@@ -76,7 +76,7 @@ test('Android-sized viewport has no horizontal overflow and keeps navigation usa
   }));
   expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport);
   await page.getByRole('button', { name: 'Toggle menu' }).click();
-  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
 });
 
 test('portrait remains visible in dark mode on a phone-sized viewport', async ({ page }) => {
