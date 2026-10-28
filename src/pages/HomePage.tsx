@@ -7,6 +7,7 @@ import { EngineeringApproach } from '@/components/EngineeringApproach';
 import { GitHubActivity } from '@/components/GitHubActivity';
 import { Resume } from '@/components/Resume';
 import { Contact } from '@/components/Contact';
+import { ScrollPortraitBackdrop } from '@/components/ScrollPortraitBackdrop';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 export function HomePage() {
@@ -16,16 +17,19 @@ export function HomePage() {
   );
 
   return (
-    <>
-      <Hero />
-      <About />
-      <Skills />
-      <Projects />
-      <Certifications />
-      <EngineeringApproach />
-      <GitHubActivity />
-      <Resume />
-      <Contact />
-    </>
+    <div className="relative isolate">
+      <ScrollPortraitBackdrop />
+      <div className="relative z-10">
+        <Hero />
+        <About />
+        <Skills />
+        <Projects />
+        <Certifications />
+        <EngineeringApproach />
+        <GitHubActivity />
+        <Resume />
+        <Contact />
+      </div>
+    </div>
   );
 }
