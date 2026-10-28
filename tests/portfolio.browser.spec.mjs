@@ -36,7 +36,6 @@ test('unknown project slug shows the not-found page and metadata', async ({ page
 
 test('content remains visible when IntersectionObserver is unavailable', async ({ page }) => {
   await page.addInitScript(() => {
-    // Remove the API entirely so the feature-detection fallback is exercised.
     delete (window).IntersectionObserver;
   });
   await page.goto('/');
@@ -45,11 +44,49 @@ test('content remains visible when IntersectionObserver is unavailable', async (
   await expect(revealSection).toHaveCSS('opacity', '1');
 });
 
-
 test('homepage includes a decorative portrait backdrop that responds to scrolling', async ({ page }) => {
   await page.goto('/');
   const backdrop = page.getByTestId('scroll-portrait-backdrop');
   await expect(backdrop).toBeAttached();
   await expect(backdrop).toHaveAttribute('aria-hidden', 'true');
   await expect(backdrop.locator('img')).toHaveAttribute('src', '/profile-photo.jpg');
+});
+
+test('portrait backdrop remains visible in dark mode', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    window.localStorage.setItem('portfolio-theme', 'dark');
+  });
+  await page.goto('/');
+  const portrait = page.getByTestId('scroll-portrait-backdrop').locator('img');
+  await expect(portrait).toBeVisible();
+  const opacity = await portrait.evaluate((image) => Number(getComputedStyle(image).opacity));
+  expect(opacity).toBeGreaterThan(0.2);
+  await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
+});
+
+test('Android-sized viewport has no horizontal overflow and keeps navigation usable', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 873 });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Toggle menu' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Onoja Monday Ojonugba' })).toBeVisible();
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    page: document.documentElement.scrollWidth,
+  }));
+  expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport);
+  await page.getByRole('button', { name: 'Toggle menu' }).click();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
+});
+
+test('portrait remains visible in dark mode on a phone-sized viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 873 });
+  await page.addInitScript(() => {
+    window.localStorage.setItem('portfolio-theme', 'dark');
+  });
+  await page.goto('/');
+  const portrait = page.getByTestId('scroll-portrait-backdrop').locator('img');
+  const opacity = await portrait.evaluate((image) => Number(getComputedStyle(image).opacity));
+  expect(opacity).toBeGreaterThan(0.2);
+  await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
 });

@@ -134,17 +134,20 @@
 }
 
 .dark .scroll-portrait-backdrop {
-  background: linear-gradient(120deg, rgb(2 6 23 / 0.74), rgb(2 6 23 / 0.45));
+  background: linear-gradient(120deg, rgb(2 6 23 / 0.2), rgb(2 6 23 / 0.08));
 }
 
 .dark .scroll-portrait-backdrop__image {
-  filter: saturate(0.72) brightness(0.74);
+  /* Override the deliberately subtle light-theme inline opacity in dark mode. */
+  opacity: 0.3 !important;
+  filter: saturate(0.98) brightness(1.22) contrast(1.08);
 }
 
 .dark .scroll-portrait-backdrop__wash {
+  /* Keep text readable without covering the portrait with near-opaque navy. */
   background:
-    linear-gradient(90deg, rgb(2 6 23 / 0.94) 0%, rgb(2 6 23 / 0.76) 42%, rgb(2 6 23 / 0.32) 100%),
-    linear-gradient(180deg, rgb(2 6 23 / 0.2), rgb(2 6 23 / 0.55));
+    linear-gradient(90deg, rgb(2 6 23 / 0.58) 0%, rgb(2 6 23 / 0.36) 42%, rgb(2 6 23 / 0.08) 100%),
+    linear-gradient(180deg, rgb(2 6 23 / 0.08), rgb(2 6 23 / 0.24));
 }
 
 @media (max-width: 640px) {
@@ -152,7 +155,8 @@
     right: -7rem;
     width: 108vw;
     height: 92vh;
-    opacity: 0.1;
+    height: 92dvh;
+    opacity: 0.16;
     mask-image: linear-gradient(to left, black 0%, rgb(0 0 0 / 0.65) 42%, transparent 100%);
     -webkit-mask-image: linear-gradient(to left, black 0%, rgb(0 0 0 / 0.65) 42%, transparent 100%);
   }
@@ -161,8 +165,12 @@
     background: linear-gradient(90deg, rgb(248 250 252 / 0.78), rgb(248 250 252 / 0.56));
   }
 
+  .dark .scroll-portrait-backdrop__image {
+    opacity: 0.32 !important;
+  }
+
   .dark .scroll-portrait-backdrop__wash {
-    background: linear-gradient(90deg, rgb(2 6 23 / 0.84), rgb(2 6 23 / 0.64));
+    background: linear-gradient(90deg, rgb(2 6 23 / 0.48), rgb(2 6 23 / 0.24));
   }
 }
 
