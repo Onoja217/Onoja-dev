@@ -222,7 +222,7 @@ export const certifications: Certification[] = [
     date: 'Dec 5, 2025',
     link: 'https://www.credly.com/badges/7bf47da6-717b-48db-acf5-ac3d3e4c938a',
   },
-  { title: 'Cybersecurity Fundamentals', issuer: 'IBM', date: undefined, link: undefined },
+  { title: 'Cybersecurity Fundamentals', issuer: 'IBM SkillsBuild', date: undefined, link: 'https://www.credly.com/badges/cae4ee7a-205f-4f57-82c6-c78f8babb79b' },
 ];
 
 export const profile = {
