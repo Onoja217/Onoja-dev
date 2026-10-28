@@ -36,10 +36,8 @@ test('unknown project slug shows the not-found page and metadata', async ({ page
 
 test('content remains visible when IntersectionObserver is unavailable', async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(window, 'IntersectionObserver', {
-      configurable: true,
-      value: undefined,
-    });
+    // Remove the API entirely so the feature-detection fallback is exercised.
+    delete (window).IntersectionObserver;
   });
   await page.goto('/');
   const revealSection = page.locator('.reveal').first();
