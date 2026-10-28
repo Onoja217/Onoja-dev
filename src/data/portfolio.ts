@@ -216,7 +216,12 @@ export type Certification = {
 };
 
 export const certifications: Certification[] = [
-  { title: 'AI Fundamentals', issuer: 'IBM', date: undefined, link: undefined },
+  {
+    title: 'Artificial Intelligence Fundamentals',
+    issuer: 'IBM SkillsBuild',
+    date: 'Dec 5, 2025',
+    link: 'https://www.credly.com/badges/7bf47ad6-717b-4bd8-acf5-ac3d3e4c938a',
+  },
   { title: 'Cybersecurity Fundamentals', issuer: 'IBM', date: undefined, link: undefined },
 ];
 
