@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 type Status = 'idle' | 'submitting' | 'success' | 'error';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_LENGTHS = { name: 100, email: 254, subject: 150, message: 5000 };
 
 export function Contact() {
   const ref = useReveal<HTMLDivElement>();
@@ -17,9 +18,13 @@ export function Contact() {
   const validate = (data: Record<string, string>) => {
     const next: Record<string, string> = {};
     if (!data.name || data.name.trim().length < 2) next.name = 'Please enter your name.';
+    else if (data.name.length > MAX_LENGTHS.name) next.name = 'Name must be 100 characters or fewer.';
     if (!data.email || !EMAIL_RE.test(data.email)) next.email = 'Please enter a valid email address.';
+    else if (data.email.length > MAX_LENGTHS.email) next.email = 'Email must be 254 characters or fewer.';
     if (!data.subject || data.subject.trim().length < 3) next.subject = 'Please add a subject.';
+    else if (data.subject.length > MAX_LENGTHS.subject) next.subject = 'Subject must be 150 characters or fewer.';
     if (!data.message || data.message.trim().length < 10) next.message = 'Message must be at least 10 characters.';
+    else if (data.message.length > MAX_LENGTHS.message) next.message = 'Message must be 5,000 characters or fewer.';
     return next;
   };
 
@@ -27,6 +32,14 @@ export function Contact() {
     e.preventDefault();
     const form = e.currentTarget;
     const formData = new FormData(form);
+
+    // Silently discard submissions that fill the hidden honeypot field.
+    if (String(formData.get('website') ?? '').trim()) {
+      form.reset();
+      setStatus('idle');
+      return;
+    }
+
     const data = {
       name: String(formData.get('name') ?? '').trim(),
       email: String(formData.get('email') ?? '').trim(),
@@ -38,6 +51,11 @@ export function Contact() {
     setErrors(validation);
     if (Object.keys(validation).length > 0) return;
 
+    if (!supabase) {
+      setStatus('error');
+      return;
+    }
+
     setStatus('submitting');
     try {
       const { error } = await supabase.from('contact_messages').insert({
@@ -48,6 +66,7 @@ export function Contact() {
       });
       if (error) throw error;
       setStatus('success');
+      setErrors({});
       form.reset();
     } catch {
       setStatus('error');
@@ -69,56 +88,34 @@ export function Contact() {
         </div>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_1.3fr]">
-          {/* Contact details */}
           <div className="space-y-4">
-            <a
-              href={`mailto:${profile.email}`}
-              className="card-surface card-surface-hover flex items-center gap-4 p-5"
-            >
+            <a href={`mailto:${profile.email}`} className="card-surface card-surface-hover flex items-center gap-4 p-5">
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-600/10 text-accent-600 dark:text-accent-400">
                 <Mail className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-navy-400 dark:text-navy-500">
-                  Email
-                </p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-navy-400 dark:text-navy-500">Email</p>
                 <p className="text-sm font-medium text-navy-700 dark:text-navy-200">{profile.email}</p>
               </div>
             </a>
 
-            <a
-              href={profile.github}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="card-surface card-surface-hover flex items-center gap-4 p-5"
-            >
+            <a href={profile.github} target="_blank" rel="noopener noreferrer" className="card-surface card-surface-hover flex items-center gap-4 p-5">
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-600/10 text-accent-600 dark:text-accent-400">
                 <Github className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-navy-400 dark:text-navy-500">
-                  GitHub
-                </p>
-                <p className="text-sm font-medium text-navy-700 dark:text-navy-200">
-                  @{profile.githubHandle}
-                </p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-navy-400 dark:text-navy-500">GitHub</p>
+                <p className="text-sm font-medium text-navy-700 dark:text-navy-200">@{profile.githubHandle}</p>
               </div>
             </a>
 
             {profile.linkedin ? (
-              <a
-                href={profile.linkedin}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="card-surface card-surface-hover flex items-center gap-4 p-5"
-              >
+              <a href={profile.linkedin} target="_blank" rel="noopener noreferrer" className="card-surface card-surface-hover flex items-center gap-4 p-5">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-600/10 text-accent-600 dark:text-accent-400">
                   <Linkedin className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-navy-400 dark:text-navy-500">
-                    LinkedIn
-                  </p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-navy-400 dark:text-navy-500">LinkedIn</p>
                   <p className="text-sm font-medium text-navy-700 dark:text-navy-200">View profile</p>
                 </div>
               </a>
@@ -128,111 +125,80 @@ export function Contact() {
                   <Linkedin className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-navy-400 dark:text-navy-500">
-                    LinkedIn
-                  </p>
-                  <p className="text-sm font-medium text-navy-500 dark:text-navy-400">
-                    Link will be added once verified
-                  </p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-navy-400 dark:text-navy-500">LinkedIn</p>
+                  <p className="text-sm font-medium text-navy-500 dark:text-navy-400">Link will be added once verified</p>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Form */}
           <form onSubmit={handleSubmit} className="card-surface p-6 sm:p-8" noValidate>
             {status === 'success' && (
-              <div className="mb-5 flex items-start gap-3 rounded-lg border border-success-500/30 bg-success-500/10 p-4 text-sm text-success-600 dark:text-success-400">
+              <div role="status" aria-live="polite" className="mb-5 flex items-start gap-3 rounded-lg border border-success-500/30 bg-success-500/10 p-4 text-sm text-success-600 dark:text-success-400">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
                 <div>
-                  <p className="font-semibold">Message sent successfully.</p>
-                  <p className="mt-0.5 text-success-600/80 dark:text-success-400/80">
-                    Thank you — I'll get back to you soon.
-                  </p>
+                  <p className="font-semibold">Message submitted successfully.</p>
+                  <p className="mt-0.5 text-success-600/80 dark:text-success-400/80">Thank you — I'll get back to you soon.</p>
                 </div>
               </div>
             )}
             {status === 'error' && (
-              <div className="mb-5 flex items-start gap-3 rounded-lg border border-error-500/30 bg-error-500/10 p-4 text-sm text-error-600 dark:text-error-400">
+              <div role="alert" aria-live="assertive" className="mb-5 flex items-start gap-3 rounded-lg border border-error-500/30 bg-error-500/10 p-4 text-sm text-error-600 dark:text-error-400">
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
                 <div>
-                  <p className="font-semibold">Something went wrong.</p>
+                  <p className="font-semibold">
+                    {supabase ? 'Something went wrong.' : 'The contact form is not configured yet.'}
+                  </p>
                   <p className="mt-0.5 text-error-600/80 dark:text-error-400/80">
-                    Please try again, or email me directly at {profile.email}.
+                    {supabase
+                      ? `Please try again, or email me directly at ${profile.email}.`
+                      : `Please email me directly at ${profile.email} while the form is being configured.`}
                   </p>
                 </div>
               </div>
             )}
 
+            {!supabase && (
+              <p className="mb-5 rounded-lg border border-navy-200 bg-navy-50 p-3 text-sm text-navy-600 dark:border-navy-700 dark:bg-navy-900 dark:text-navy-300">
+                Direct email is available now. The form will accept messages after its Supabase connection is configured.
+              </p>
+            )}
+
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field
-                label="Name"
-                name="name"
-                error={errors.name}
-                placeholder="Your name"
-              />
-              <Field
-                label="Email"
-                name="email"
-                type="email"
-                error={errors.email}
-                placeholder="you@example.com"
-              />
+              <Field label="Name" name="name" error={errors.name} placeholder="Your name" maxLength={MAX_LENGTHS.name} autoComplete="name" />
+              <Field label="Email" name="email" type="email" error={errors.email} placeholder="you@example.com" maxLength={MAX_LENGTHS.email} autoComplete="email" />
             </div>
             <div className="mt-5">
-              <Field
-                label="Subject"
-                name="subject"
-                error={errors.subject}
-                placeholder="What's this about?"
-              />
+              <Field label="Subject" name="subject" error={errors.subject} placeholder="What's this about?" maxLength={MAX_LENGTHS.subject} />
             </div>
             <div className="mt-5">
-              <label
-                htmlFor="message"
-                className="mb-1.5 block text-sm font-medium text-navy-700 dark:text-navy-200"
-              >
+              <label htmlFor="message" className="mb-1.5 block text-sm font-medium text-navy-700 dark:text-navy-200">
                 Message
               </label>
               <textarea
                 id="message"
                 name="message"
                 rows={5}
+                maxLength={MAX_LENGTHS.message}
+                required
+                aria-invalid={Boolean(errors.message)}
+                aria-describedby={errors.message ? 'message-error' : undefined}
                 placeholder="Tell me about your project or opportunity..."
                 className={`w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 transition-colors focus:outline-none focus:ring-2 focus:ring-accent-500/40 dark:bg-navy-950 dark:text-navy-100 dark:placeholder:text-navy-600 ${
-                  errors.message
-                    ? 'border-error-500'
-                    : 'border-navy-200 dark:border-navy-700'
+                  errors.message ? 'border-error-500' : 'border-navy-200 dark:border-navy-700'
                 }`}
               />
-              {errors.message && (
-                <p className="mt-1.5 text-xs text-error-500">{errors.message}</p>
-              )}
+              {errors.message && <p id="message-error" className="mt-1.5 text-xs text-error-500">{errors.message}</p>}
+              <p className="mt-1 text-right text-xs text-navy-400">{'Maximum 5,000 characters'}</p>
             </div>
 
-            {/* Honeypot anti-spam field (hidden from users) */}
-            <input
-              type="text"
-              name="website"
-              tabIndex={-1}
-              autoComplete="off"
-              aria-hidden="true"
-              className="absolute -left-[9999px] h-0 w-0 opacity-0"
-            />
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
 
-            <button
-              type="submit"
-              disabled={status === 'submitting'}
-              className="btn-primary mt-6 w-full justify-center sm:w-auto"
-            >
+            <button type="submit" disabled={status === 'submitting' || !supabase} className="btn-primary mt-6 w-full justify-center sm:w-auto">
               {status === 'submitting' ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Sending...
-                </>
+                <><Loader2 className="h-4 w-4 animate-spin" /> Sending...</>
               ) : (
-                <>
-                  <Send className="h-4 w-4" /> Send Message
-                </>
+                <><Send className="h-4 w-4" /> Send Message</>
               )}
             </button>
           </form>
@@ -248,15 +214,14 @@ type FieldProps = {
   type?: string;
   placeholder?: string;
   error?: string;
+  maxLength: number;
+  autoComplete?: string;
 };
 
-function Field({ label, name, type = 'text', placeholder, error }: FieldProps) {
+function Field({ label, name, type = 'text', placeholder, error, maxLength, autoComplete }: FieldProps) {
   return (
     <div>
-      <label
-        htmlFor={name}
-        className="mb-1.5 block text-sm font-medium text-navy-700 dark:text-navy-200"
-      >
+      <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-navy-700 dark:text-navy-200">
         {label}
       </label>
       <input
@@ -264,11 +229,16 @@ function Field({ label, name, type = 'text', placeholder, error }: FieldProps) {
         name={name}
         type={type}
         placeholder={placeholder}
+        maxLength={maxLength}
+        autoComplete={autoComplete}
+        required
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${name}-error` : undefined}
         className={`w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 transition-colors focus:outline-none focus:ring-2 focus:ring-accent-500/40 dark:bg-navy-950 dark:text-navy-100 dark:placeholder:text-navy-600 ${
           error ? 'border-error-500' : 'border-navy-200 dark:border-navy-700'
         }`}
       />
-      {error && <p className="mt-1.5 text-xs text-error-500">{error}</p>}
+      {error && <p id={`${name}-error`} className="mt-1.5 text-xs text-error-500">{error}</p>}
     </div>
   );
 }
