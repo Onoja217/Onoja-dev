@@ -7,8 +7,14 @@ import { EngineeringApproach } from '@/components/EngineeringApproach';
 import { GitHubActivity } from '@/components/GitHubActivity';
 import { Resume } from '@/components/Resume';
 import { Contact } from '@/components/Contact';
+import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 export function HomePage() {
+  usePageMetadata(
+    'Onoja Monday Ojonugba | Software Engineer',
+    'Explore software engineering projects, Go, TypeScript, Python, backend systems, APIs, and cloud applications built by Onoja Monday Ojonugba.'
+  );
+
   return (
     <>
       <Hero />
