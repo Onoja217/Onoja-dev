@@ -16,10 +16,15 @@ import { projects } from '@/data/portfolio';
 import { ProjectStatusBadge } from '@/components/ProjectStatusBadge';
 import { Contact } from '@/components/Contact';
 import { NotFound } from '@/pages/NotFound';
+import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 export function ProjectDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const project = projects.find((p) => p.slug === slug);
+  usePageMetadata(
+    project?.title ?? 'Page not found',
+    project?.description ?? 'The requested project could not be found in the portfolio of Onoja Monday Ojonugba.'
+  );
 
   if (!project) return <NotFound />;
 

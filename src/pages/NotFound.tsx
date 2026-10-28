@@ -1,7 +1,13 @@
 import { Link } from '@/lib/router';
 import { Home } from 'lucide-react';
+import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 export function NotFound() {
+  usePageMetadata(
+    'Page not found',
+    'The requested page could not be found. Return to the portfolio of Onoja Monday Ojonugba, software engineer.'
+  );
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
       <p className="text-7xl font-extrabold text-accent-600 dark:text-accent-400">404</p>

@@ -1,12 +1,18 @@
 import { expect, test } from '@playwright/test';
 
-test('homepage renders the portfolio identity', async ({ page }) => {
+test('homepage renders the portfolio identity and homepage metadata', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Onoja Monday Ojonugba' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Explore projects/i })).toBeVisible();
+  await expect(page).toHaveTitle('Onoja Monday Ojonugba | Software Engineer');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    /software engineering projects, Go, TypeScript, Python/i,
+  );
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', /\/$/);
 });
 
-test('direct project URL renders the AIJE case study', async ({ page }) => {
+test('direct project URL renders the AIJE case study and project metadata', async ({ page }) => {
   await page.goto('/projects/aije');
   await expect(page.getByRole('heading', { name: 'AIJE', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Current status' })).toBeVisible();
@@ -15,9 +21,26 @@ test('direct project URL renders the AIJE case study', async ({ page }) => {
     'href',
     'https://github.com/Onoja217/AIJE-Development-Roadmap',
   );
+  await expect(page).toHaveTitle('AIJE | Onoja Monday Ojonugba');
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+    'content',
+    /community-focused technology project/i,
+  );
 });
 
-test('unknown project slug shows the not-found page', async ({ page }) => {
+test('unknown project slug shows the not-found page and metadata', async ({ page }) => {
   await page.goto('/projects/this-project-does-not-exist');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await expect(page).toHaveTitle('Page not found | Onoja Monday Ojonugba');
+});
+
+test('content remains visible when IntersectionObserver is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Remove the API entirely so the feature-detection fallback is exercised.
+    delete (window).IntersectionObserver;
+  });
+  await page.goto('/');
+  const revealSection = page.locator('.reveal').first();
+  await expect(revealSection).toBeVisible();
+  await expect(revealSection).toHaveCSS('opacity', '1');
 });
