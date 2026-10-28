@@ -220,7 +220,7 @@ export const certifications: Certification[] = [
     title: 'Artificial Intelligence Fundamentals',
     issuer: 'IBM SkillsBuild',
     date: 'Dec 5, 2025',
-    link: 'https://www.credly.com/earner/earned/share/7bf47da6-717b-48db-acf5-ac3d3e4c938a',
+    link: 'https://www.credly.com/badges/7bf47da6-717b-48db-acf5-ac3d3e4c938a/public_url',
   },
   { title: 'Cybersecurity Fundamentals', issuer: 'IBM SkillsBuild', date: undefined, link: 'https://www.credly.com/badges/cae4ee7a-205f-4f57-82c6-c78f8babb79b' },
 ];
