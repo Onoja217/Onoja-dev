@@ -6,6 +6,12 @@ export function useReveal<T extends HTMLElement = HTMLDivElement>() {
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
+
+    if (!('IntersectionObserver' in window)) {
+      node.classList.add('is-visible');
+      return;
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
