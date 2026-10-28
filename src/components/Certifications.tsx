@@ -14,8 +14,7 @@ export function Certifications() {
             Foundational certifications in AI and security.
           </h2>
           <p className="mt-4 text-navy-600 dark:text-navy-300">
-            Completion dates and verification links will be added once verified. No certificate
-            identifiers are fabricated.
+            Selected credentials in AI and security, with verification links included where available.
           </p>
         </div>
 
