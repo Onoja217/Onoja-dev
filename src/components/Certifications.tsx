@@ -43,7 +43,7 @@ export function Certifications() {
                   </a>
                 ) : (
                   <p className="mt-2 text-xs italic text-navy-400 dark:text-navy-500">
-                    Verification link pending
+                    Certificate documentation available upon request
                   </p>
                 )}
               </div>
