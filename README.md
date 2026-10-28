@@ -1,0 +1,57 @@
+# Onoja.dev — Personal Software Engineering Portfolio
+
+A responsive personal portfolio for **Onoja Monday Ojonugba**, built with React, TypeScript, Vite, and Tailwind CSS.
+
+The site presents selected engineering projects, technical skills, certifications, an engineering approach, and professional contact information. Project statuses are intentionally distinguished so that work in development or validation is not presented as completed production work.
+
+## Features
+
+- Responsive portfolio homepage and project case-study routes
+- Light/dark theme toggle with saved preference
+- Structured project, skill, and certification data
+- Accessible navigation and reduced-motion support
+- SEO and social-sharing metadata
+- Optional Supabase-backed contact form with direct-email fallback
+- GitHub Actions quality checks for linting, TypeScript, and production builds
+
+## Requirements
+
+- Node.js 22 or newer
+- npm
+
+## Local development
+
+```bash
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+The public portfolio can render without Supabase configuration. The contact form remains disabled until both Supabase values are configured.
+
+## Environment variables
+
+Set these in your local `.env.local` file and in the deployment provider's environment settings when enabling the contact form:
+
+- `VITE_SUPABASE_URL`: Supabase project URL.
+- `VITE_SUPABASE_ANON_KEY`: Supabase publishable/anon key.
+
+Never use a Supabase service-role key in this frontend project. Ensure the `contact_messages` table has appropriate Row Level Security policies and server-side validation before accepting public submissions.
+
+## Quality checks
+
+```bash
+npm run lint
+npm run typecheck
+npm run build
+```
+
+## Deployment
+
+Deploy the repository as a static Vite site using a compatible host. Use `dist` as the build output directory and `npm run build` as the build command. Configure SPA fallback behavior so direct visits to `/projects/:slug` resolve to the application entry point.
+
+Before sharing the public URL, verify the deployed homepage, project detail routes, theme toggle, mobile navigation, external links, and contact behavior.
+
+## Content maintenance
+
+Project descriptions and statuses are maintained in `src/data/portfolio.ts`. Update them only when implementation or deployment evidence supports the change. Add a CV file and set `profile.cvPath` only after a verified CV PDF is available.
