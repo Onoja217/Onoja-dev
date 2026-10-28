@@ -233,7 +233,7 @@ export const profile = {
   email: 'onojamondayojonugba@gmail.com',
   github: 'https://github.com/Onoja217',
   githubHandle: 'Onoja217',
-  linkedin: undefined as string | undefined,
+  linkedin: 'https://www.linkedin.com/in/onoja-monday-ojonugba-2084b3404/',
   cvPath: undefined as string | undefined,
 };
 
