@@ -62,14 +62,14 @@ export function Navbar() {
         <div className="flex items-center gap-1.5">
           <button
             onClick={toggle}
-            className="rounded-lg p-2 text-navy-600 transition-colors hover:bg-navy-100 hover:text-accent-600 dark:text-navy-300 dark:hover:bg-navy-800 dark:hover:text-accent-400"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-navy-600 transition-colors hover:bg-navy-100 hover:text-accent-600 dark:text-navy-300 dark:hover:bg-navy-800 dark:hover:text-accent-400"
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
             {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </button>
           <button
             onClick={() => setOpen((o) => !o)}
-            className="rounded-lg p-2 text-navy-600 transition-colors hover:bg-navy-100 dark:text-navy-300 dark:hover:bg-navy-800 md:hidden"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-navy-600 transition-colors hover:bg-navy-100 dark:text-navy-300 dark:hover:bg-navy-800 md:hidden"
             aria-label="Toggle menu"
             aria-expanded={open}
           >
@@ -89,7 +89,7 @@ export function Navbar() {
             <Link
               key={link.label}
               to={link.href}
-              className="rounded-md px-3 py-3 text-sm font-medium text-navy-600 transition-colors hover:bg-navy-100 hover:text-accent-600 dark:text-navy-300 dark:hover:bg-navy-800 dark:hover:text-accent-400"
+              className="flex min-h-11 items-center rounded-md px-3 py-3 text-sm font-medium text-navy-600 transition-colors hover:bg-navy-100 hover:text-accent-600 dark:text-navy-300 dark:hover:bg-navy-800 dark:hover:text-accent-400"
             >
               {link.label}
             </Link>
