@@ -39,7 +39,7 @@ export function Certifications() {
                     rel="noopener noreferrer"
                     className="mt-2 inline-block text-sm font-semibold text-accent-600 hover:underline dark:text-accent-400"
                   >
-                    Verify certificate →
+                    {cert.linkLabel ?? 'Verify certificate'} →
                   </a>
                 ) : (
                   <p className="mt-2 text-xs italic text-navy-400 dark:text-navy-500">
