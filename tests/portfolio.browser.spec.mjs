@@ -116,9 +116,15 @@ test('project cards reference screenshot previews for all four selected projects
   ];
 
   for (const [slug, title] of expected) {
+    const gallery = page.getByTestId(`project-gallery-${slug}`);
+    await expect(gallery).toBeVisible();
     const preview = page.getByTestId(`project-preview-${slug}`);
     await expect(preview).toHaveAttribute('src', `/project-previews/${slug}.png`);
-    await expect(preview).toHaveAttribute('alt', `Screenshot preview of the ${title} website`);
+    await expect(preview).toHaveAttribute('alt', `${title} website screenshot 01 of 06`);
+    await expect(gallery.locator('img')).toHaveCount(12);
+    for (const frame of ['02', '03', '04', '05', '06']) {
+      await expect(gallery.locator(`img[src="/project-previews/${slug}-${frame}.png"]`).first()).toHaveCount(1);
+    }
     await expect(projectsSection.getByRole('heading', { name: title, exact: true })).toBeVisible();
   }
 
@@ -130,4 +136,16 @@ test('project cards reference screenshot previews for all four selected projects
     'href',
     'https://stonez-digital-platform.pages.dev/',
   );
+});
+
+
+test('project screenshot galleries animate continuously and respect reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const gallery = page.getByTestId('project-gallery-aije');
+  await expect(gallery).toBeVisible();
+  await expect(gallery.locator('.project-gallery__track')).toHaveCSS('animation-name', 'project-gallery-drift');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(gallery.locator('.project-gallery__track')).toHaveCSS('animation-name', 'none');
 });
