@@ -5,7 +5,7 @@ import { useReveal } from '@/hooks/useReveal';
 import { profile } from '@/data/portfolio';
 import { supabase } from '@/lib/supabase';
 
-type Status = 'idle' | 'submitting' | 'success' | 'error';
+type Status = 'idle' | 'submitting' | 'success' | 'successNoNotification' | 'error';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_LENGTHS = { name: 100, email: 254, subject: 150, message: 5000 };
@@ -32,6 +32,7 @@ export function Contact() {
     e.preventDefault();
     const form = e.currentTarget;
     const formData = new FormData(form);
+    setStatus('idle');
 
     // Silently discard submissions that fill the hidden honeypot field.
     if (String(formData.get('website') ?? '').trim()) {
@@ -58,14 +59,10 @@ export function Contact() {
 
     setStatus('submitting');
     try {
-      const { error } = await supabase.from('contact_messages').insert({
-        name: data.name,
-        email: data.email,
-        subject: data.subject,
-        message: data.message,
-      });
+      const { data: result, error } = await supabase.functions.invoke('portfolio-contact-notification', { body: data });
       if (error) throw error;
-      setStatus('success');
+      if (!result?.success) throw new Error('The contact request was not accepted.');
+      setStatus(result.notificationSent === false ? 'successNoNotification' : 'success');
       setErrors({});
       form.reset();
     } catch {
@@ -133,12 +130,12 @@ export function Contact() {
           </div>
 
           <form onSubmit={handleSubmit} className="card-surface p-6 sm:p-8" noValidate>
-            {status === 'success' && (
+            {(status === 'success' || status === 'successNoNotification') && (
               <div role="status" aria-live="polite" className="mb-5 flex items-start gap-3 rounded-lg border border-success-500/30 bg-success-500/10 p-4 text-sm text-success-600 dark:text-success-400">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
                 <div>
-                  <p className="font-semibold">Message submitted successfully.</p>
-                  <p className="mt-0.5 text-success-600/80 dark:text-success-400/80">Thank you — I'll get back to you soon.</p>
+                  <p className="font-semibold">{status === 'success' ? 'Message submitted successfully.' : 'Your message was saved, but the email alert could not be sent.'}</p>
+                  <p className="mt-0.5 text-success-600/80 dark:text-success-400/80">{status === 'success' ? "Thank you — I'll get back to you soon." : `Please also email me directly at ${profile.email} so I see your message promptly.`}</p>
                 </div>
               </div>
             )}
@@ -189,7 +186,7 @@ export function Contact() {
                 }`}
               />
               {errors.message && <p id="message-error" className="mt-1.5 text-xs text-error-500">{errors.message}</p>}
-              <p className="mt-1 text-right text-xs text-navy-400">{'Maximum 5,000 characters'}</p>
+              <p className="mt-1 text-right text-xs text-navy-400">Maximum 5,000 characters</p>
             </div>
 
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
