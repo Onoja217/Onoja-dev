@@ -36,9 +36,10 @@ export function Resume() {
             Building reliable software for real-world problems.
           </h2>
           <p className="mt-4 max-w-2xl leading-7 text-navy-600 dark:text-navy-300">
-            I’m a software engineer focused on backend development, web applications, API design,
-            database integration, and cloud deployment. I value secure, maintainable solutions and
-            clear engineering practices that turn practical needs into working software.
+            I’m a software developer focused on practical web applications, backend services, APIs, and technology
+            solutions for real-world problems. I work with Go, Python, TypeScript, Git/GitHub, databases,
+            and cloud platforms, with hands-on project experience in application development, debugging,
+            testing, authentication, and deployment.
           </p>
         </div>
 
@@ -163,8 +164,8 @@ export function Resume() {
               Want the full CV?
             </h3>
             <p className="mt-2 text-sm leading-6 text-navy-600 dark:text-navy-300">
-              Request a copy by email. A PDF download will be added here once the CV document has
-              been supplied and verified.
+              My CV covers my professional profile, technical skills, selected projects, certifications,
+              and career objective. Email me to request the current PDF copy.
             </p>
             <a
               href={`mailto:${profile.email}?subject=Request%20for%20CV`}
@@ -181,7 +182,7 @@ export function Resume() {
               Explore GitHub <ArrowUpRight className="h-4 w-4" />
             </a>
             <p className="mt-4 text-xs leading-5 text-navy-500 dark:text-navy-400">
-              No unverified PDF or invented work history is presented as a downloadable CV.
+              Currently targeting Software Engineer Intern and Backend Developer Intern opportunities.
             </p>
           </aside>
         </div>
