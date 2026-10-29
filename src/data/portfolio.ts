@@ -62,6 +62,7 @@ export type Project = {
   technologies: string[];
   website?: string;
   repository: string;
+  repositoryPublic?: boolean;
   cover: string;
   caseStudy: {
     problem: string;
@@ -150,6 +151,7 @@ export const projects: Project[] = [
     technologies: ['Web application', 'Frontend engineering', 'Integration', 'Deployment'],
     website: 'https://careercarecenter.com.ng/',
     repository: 'https://github.com/Stonez-Digital/career-care-center',
+    repositoryPublic: false,
     cover: 'career-care',
     caseStudy: {
       problem:
@@ -183,6 +185,7 @@ export const projects: Project[] = [
     technologies: ['Frontend engineering', 'Web development', 'Integration', 'Deployment'],
     website: 'https://stonez-digital-platform.pages.dev/',
     repository: 'https://github.com/Stonez-Digital/Stonez-Digital-Platform',
+    repositoryPublic: false,
     cover: 'stonez-digital',
     caseStudy: {
       problem:
