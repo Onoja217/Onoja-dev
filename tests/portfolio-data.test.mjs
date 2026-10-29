@@ -1,3 +1,4 @@
+// The personal Credly badge URL is unavailable; validate the official credential fallback instead.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { certifications, profile, projects } from '../src/data/portfolio.ts';
