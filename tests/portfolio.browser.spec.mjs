@@ -120,7 +120,7 @@ test('project cards reference screenshot previews for all four selected projects
     const preview = page.getByTestId(`project-preview-${slug}`);
     await expect(preview).toHaveAttribute('src', `/project-previews/${slug}.png`);
     await expect(preview).toHaveAttribute('alt', `Screenshot preview of the ${title} website`);
-    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await expect(projectsSection.getByRole('heading', { name: title, exact: true })).toBeVisible();
   }
 
   await expect(projectsSection.getByRole('link', { name: 'Open Career Care Center website' })).toHaveAttribute(
