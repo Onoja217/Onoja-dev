@@ -169,3 +169,46 @@ test('private project repositories are not presented as public source links', as
     await expect(page.getByRole('link', { name: 'Source Code' })).toHaveCount(0);
   }
 });
+
+test('capture desktop and mobile visual-audit screenshots for the homepage and every project page', async ({ page }, testInfo) => {
+  const projects = [
+    ['aije', 'AIJE'],
+    ['school-management-platform', 'School Management Platform'],
+    ['career-care-center', 'Career Care Center'],
+    ['stonez-digital-platform', 'Stonez Digital Platform'],
+  ];
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('visual-audit-homepage-desktop.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+
+  await page.setViewportSize({ width: 393, height: 873 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('visual-audit-homepage-mobile.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+
+  for (const [slug, title] of projects) {
+    for (const viewport of [
+      { label: 'desktop', width: 1440, height: 1000 },
+      { label: 'mobile', width: 393, height: 873 },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto(`/projects/${slug}`);
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(`visual-audit-${slug}-${viewport.label}.png`),
+        fullPage: true,
+        animations: 'disabled',
+      });
+    }
+  }
+});
