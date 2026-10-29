@@ -60,9 +60,9 @@ test('portrait backdrop remains visible in dark mode', async ({ page }) => {
   await page.goto('/');
   const portrait = page.getByTestId('scroll-portrait-backdrop').locator('img');
   await expect(portrait).toBeVisible();
+  await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
   const opacity = await portrait.evaluate((image) => Number(getComputedStyle(image).opacity));
   expect(opacity).toBeGreaterThan(0.2);
-  await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
 });
 
 test('Android-sized viewport has no horizontal overflow and keeps navigation usable', async ({ page }) => {
@@ -86,9 +86,9 @@ test('portrait remains visible in dark mode on a phone-sized viewport', async ({
   });
   await page.goto('/');
   const portrait = page.getByTestId('scroll-portrait-backdrop').locator('img');
+  await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
   const opacity = await portrait.evaluate((image) => Number(getComputedStyle(image).opacity));
   expect(opacity).toBeGreaterThan(0.2);
-  await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
 });
 
 
