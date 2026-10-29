@@ -27,14 +27,14 @@ cp .env.example .env.local
 npm run dev
 ```
 
-The public portfolio can render without Supabase configuration. The contact form remains disabled until both Supabase values are configured.
+The public portfolio uses the Stonez Digital Supabase project for its contact form by default. The public URL and publishable key are safe for browser use; environment variables can override them for local or alternate deployments. The `contact_messages` table accepts public inserts only and does not expose submitted messages to anonymous or authenticated clients.
 
 ## Environment variables
 
 Set these in your local `.env.local` file and in the deployment provider's environment settings when enabling the contact form:
 
-- `VITE_SUPABASE_URL`: Supabase project URL.
-- `VITE_SUPABASE_ANON_KEY`: Supabase publishable/anon key.
+- `VITE_SUPABASE_URL`: Optional override for the Supabase project URL (defaults to the configured Stonez Digital project).
+- `VITE_SUPABASE_ANON_KEY`: Optional override for the public publishable/anon key.
 
 Never use a Supabase service-role key in this frontend project. Ensure the `contact_messages` table has appropriate Row Level Security policies and server-side validation before accepting public submissions.
 
