@@ -68,7 +68,7 @@ try {
 
       // Public landing pages can prefill demo or personal credentials. Never publish form values in a preview.
       await page.evaluate(() => {
-        for (const field of document.querySelectorAll('input:not([type="hidden"]), textarea')) {
+        for (const field of document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea')) {
           if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
             field.value = '';
             field.dispatchEvent(new Event('input', { bubbles: true }));
