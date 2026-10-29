@@ -71,16 +71,28 @@ try {
         throw new Error('The site returned an access challenge instead of its normal page.');
       }
 
-      // Never publish values that may have been prefilled into public/demo forms.
-      await page.evaluate(() => {
-        for (const field of document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea')) {
-          if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
-            field.value = '';
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            field.dispatchEvent(new Event('change', { bubbles: true }));
-          }
+      // Clear controlled form fields through Playwright so framework state is updated too.
+      // Refuse to publish a screenshot if any editable text field still contains a value.
+      const editableTextFields = page.locator(
+        'input[type="text"]:not([disabled]):not([readonly]), input[type="email"]:not([disabled]):not([readonly]), input[type="password"]:not([disabled]):not([readonly]), input[type="search"]:not([disabled]):not([readonly]), input[type="tel"]:not([disabled]):not([readonly]), input[type="url"]:not([disabled]):not([readonly]), input:not([type]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])',
+      );
+      const fieldCount = await editableTextFields.count();
+      for (let index = 0; index < fieldCount; index += 1) {
+        await editableTextFields.nth(index).fill('');
+      }
+
+      const remainingValues = [];
+      for (let index = 0; index < fieldCount; index += 1) {
+        const field = editableTextFields.nth(index);
+        if ((await field.inputValue()).trim()) {
+          remainingValues.push((await field.getAttribute('type')) ?? 'text');
         }
-      });
+      }
+      if (remainingValues.length) {
+        throw new Error(
+          `Refusing to capture public previews while editable fields contain values: ${remainingValues.join(', ')}`,
+        );
+      }
 
       // Capture the actual site at several responsive breakpoints and scroll positions.
       // This also keeps the gallery varied when a product's landing page fits in one viewport.
