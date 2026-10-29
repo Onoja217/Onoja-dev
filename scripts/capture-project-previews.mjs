@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { mkdir, access, open, rm, stat } from 'node:fs/promises';
+import { mkdir, open, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 const outputDirectory = path.resolve('public/project-previews');
