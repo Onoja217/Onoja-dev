@@ -41,7 +41,7 @@ test('AI Fundamentals certification links directly to its public Credly badge', 
   assert.ok(certification, 'AI Fundamentals certification should be listed');
   assert.equal(
     certification.link,
-    'https://www.credly.com/badges/7bf47da6-717b-48db-acf5-ac3d3e4c938a/public_url',
+    'https://www.credly.com/badges/7bf47ad6-717b-48db-acf5-ac3d3e4c938a/public_url',
   );
   assert.ok(!certification.link.includes('/earner/earned/share/'));
 });
