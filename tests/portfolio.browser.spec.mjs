@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test('homepage renders the portfolio identity and homepage metadata', async ({ page }) => {
+test('homepage renders the portfolio identity, Home navigation link, and homepage metadata', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('href', '/');
   await expect(page.getByText('Onoja Monday Ojonugba', { exact: false }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
   await expect(page.getByRole('link', { name: /Explore my work/i })).toBeVisible();
@@ -76,6 +78,7 @@ test('Android-sized viewport has no horizontal overflow and keeps navigation usa
   }));
   expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport);
   await page.getByRole('button', { name: 'Toggle menu' }).click();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Home', exact: true })).toBeVisible();
   await expect(page.getByRole('banner').getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
 });
 

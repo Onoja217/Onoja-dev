@@ -4,6 +4,7 @@ import { Menu, X, Moon, Sun, Code2 } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 
 const navLinks = [
+  { label: 'Home', href: '/' },
   { label: 'About', href: '/#about' },
   { label: 'Skills', href: '/#skills' },
   { label: 'Projects', href: '/#projects' },
