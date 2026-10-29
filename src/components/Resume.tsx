@@ -14,14 +14,14 @@ import { useReveal } from '@/hooks/useReveal';
 import { profile, projects, skillCategories, certifications } from '@/data/portfolio';
 
 const skillHighlights = [
-  'Go',
+  'Go (Golang)',
   'Python',
   'TypeScript',
-  'REST APIs',
-  'PostgreSQL',
-  'Supabase',
+  'REST API concepts',
+  'React / Next.js',
+  'SQL & databases',
   'Git & GitHub',
-  'Cloudflare & Render',
+  'Cloudflare / Supabase / Render',
 ];
 
 export function Resume() {
