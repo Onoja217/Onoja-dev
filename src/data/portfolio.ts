@@ -62,6 +62,7 @@ export type Project = {
   technologies: string[];
   website?: string;
   repository: string;
+  repositoryLabel?: string;
   repositoryPublic?: boolean;
   cover: string;
   caseStudy: {
@@ -84,6 +85,7 @@ export const projects: Project[] = [
     status: 'in-development',
     technologies: ['TypeScript', 'REST APIs', 'Backend integration', 'Notifications'],
     repository: 'https://github.com/Onoja217/AIJE-Development-Roadmap',
+    repositoryLabel: 'Project Roadmap',
     cover: 'community-safety',
     caseStudy: {
       problem:
