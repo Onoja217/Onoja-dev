@@ -306,3 +306,21 @@
     flex-basis: 82%;
   }
 }
+
+/* Keep decorative motion quiet for visitors who request reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-ping,
+  .animate-pulse,
+  .animate-bounce,
+  .animate-spin {
+    animation: none !important;
+  }
+
+  .card-surface,
+  .card-surface-hover,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost {
+    transition: none !important;
+  }
+}
