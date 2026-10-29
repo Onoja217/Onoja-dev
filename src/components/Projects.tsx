@@ -1,5 +1,5 @@
 import { Link } from '@/lib/router';
-import { ArrowRight, Compass, ExternalLink, Github, GraduationCap, Layers, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ExternalLink, Github } from 'lucide-react';
 import { useReveal } from '@/hooks/useReveal';
 import { projects } from '@/data/portfolio';
 import { ProjectStatusBadge } from '@/components/ProjectStatusBadge';
@@ -116,33 +116,5 @@ export function Projects() {
         </div>
       </div>
     </section>
-  );
-}
-
-function ProjectCover({ slug }: { slug: string }) {
-  const covers = {
-    'community-safety': { Icon: ShieldCheck, label: 'Community safety', code: '01', tone: 'from-emerald-400/20 to-cyan-400/5' },
-    'school-management': { Icon: GraduationCap, label: 'Education systems', code: '02', tone: 'from-sky-400/20 to-indigo-400/5' },
-    'career-care': { Icon: Compass, label: 'Career development', code: '03', tone: 'from-amber-400/20 to-orange-400/5' },
-    'stonez-digital': { Icon: Layers, label: 'Digital products', code: '04', tone: 'from-violet-400/20 to-blue-400/5' },
-  };
-  const cover = covers[slug as keyof typeof covers] ?? { Icon: Layers, label: 'Software project', code: '—', tone: 'from-blue-400/20 to-cyan-400/5' };
-  const Icon = cover.Icon;
-
-  return (
-    <div className={`absolute inset-0 flex items-center justify-between bg-gradient-to-br ${cover.tone} px-7 sm:px-9`}>
-      <div>
-        <p className="font-mono text-xs font-semibold tracking-[0.18em] text-sky-200/70">PROJECT / {cover.code}</p>
-        <p className="mt-3 text-lg font-semibold text-white">{cover.label}</p>
-        <div className="mt-4 flex gap-1.5" aria-hidden="true">
-          <span className="h-1 w-10 rounded-full bg-sky-300/70" />
-          <span className="h-1 w-5 rounded-full bg-white/25" />
-          <span className="h-1 w-3 rounded-full bg-white/15" />
-        </div>
-      </div>
-      <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl border border-white/15 bg-white/5 text-sky-100 shadow-lg backdrop-blur-sm sm:h-24 sm:w-24">
-        <Icon className="h-10 w-10 sm:h-12 sm:w-12" strokeWidth={1.4} aria-hidden="true" />
-      </div>
-    </div>
   );
 }
