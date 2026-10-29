@@ -181,10 +181,10 @@ test('capture desktop and mobile visual-audit screenshots for the homepage and e
     const viewportHeight = page.viewportSize()?.height ?? 800;
     const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
     for (let top = 0; top < pageHeight; top += Math.floor(viewportHeight * 0.65)) {
-      await page.evaluate((scrollTop) => window.scrollTo(0, scrollTop), top);
+      await page.evaluate((scrollTop) => window.scrollTo({ top: scrollTop, left: 0, behavior: 'instant' }), top);
       await page.waitForTimeout(80);
     }
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
     await page.waitForTimeout(200);
   };
 
