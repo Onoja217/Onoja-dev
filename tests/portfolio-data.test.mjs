@@ -34,14 +34,15 @@ test('professional profile links use HTTPS and the email is present', () => {
   assert.equal(new URL(profile.linkedin).protocol, 'https:');
 });
 
-test('AI Fundamentals certification links directly to its public Credly badge', () => {
+test('AI Fundamentals certification uses an accurately labelled official fallback while personal Credly verification is unavailable', () => {
   const certification = certifications.find(
     (item) => item.title === 'Artificial Intelligence Fundamentals',
   );
   assert.ok(certification, 'AI Fundamentals certification should be listed');
   assert.equal(
     certification.link,
-    'https://www.credly.com/badges/7bf47ad6-717b-48db-acf5-ac3d3e4c938a/public_url',
+    'https://www.credly.com/org/ibm-skillsbuild/badge/artificial-intelligence-fundamentals',
   );
+  assert.equal(certification.linkLabel, 'View official credential details');
   assert.ok(!certification.link.includes('/earner/earned/share/'));
 });
