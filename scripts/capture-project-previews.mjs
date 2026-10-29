@@ -4,6 +4,14 @@ import path from 'node:path';
 
 const outputDirectory = path.resolve('public/project-previews');
 const frameCount = 6;
+const viewportProfiles = [
+  { width: 1440, height: 1000, label: 'desktop-wide', scrollProgress: 0 },
+  { width: 1280, height: 900, label: 'desktop', scrollProgress: 0.22 },
+  { width: 1024, height: 768, label: 'tablet-landscape', scrollProgress: 0.42 },
+  { width: 768, height: 1024, label: 'tablet-portrait', scrollProgress: 0.58 },
+  { width: 430, height: 932, label: 'mobile', scrollProgress: 0.72 },
+  { width: 390, height: 844, label: 'mobile-compact', scrollProgress: 1 },
+];
 const targets = [
   { slug: 'aije', name: 'AIJE', url: 'https://aije-development-roadmap.pages.dev/' },
   { slug: 'school-management-platform', name: 'School Management Platform', url: 'https://stonez-school-management.onojamondayojonugba.workers.dev/' },
@@ -62,17 +70,19 @@ try {
         }
       });
 
-      // Use the page's actual scrollable content to capture a sequence of distinct viewport views.
-      const maxScroll = await page.evaluate(() =>
-        Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
-      );
-      const positions = Array.from({ length: frameCount }, (_, index) =>
-        Math.round(maxScroll * index / (frameCount - 1)),
-      );
+      // Capture the actual site at several responsive breakpoints and scroll positions.
+      // This also keeps the gallery varied when a product's landing page fits in one viewport.
+      for (let index = 0; index < viewportProfiles.length; index += 1) {
+        const profile = viewportProfiles[index];
+        await page.setViewportSize({ width: profile.width, height: profile.height });
+        await page.waitForTimeout(250);
 
-      for (let index = 0; index < positions.length; index += 1) {
-        await page.evaluate((top) => window.scrollTo({ top, left: 0, behavior: 'instant' }), positions[index]);
-        await page.waitForTimeout(index === 0 ? 350 : 500);
+        const maxScroll = await page.evaluate(() =>
+          Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+        );
+        const scrollTop = Math.round(maxScroll * profile.scrollProgress);
+        await page.evaluate((top) => window.scrollTo({ top, left: 0, behavior: 'instant' }), scrollTop);
+        await page.waitForTimeout(350);
 
         const fileName = index === 0
           ? `${target.slug}.png`
@@ -87,8 +97,14 @@ try {
           fullPage: false,
         });
 
-        captured.push({ name: target.name, frame: index + 1, title: pageInfo.title, outputPath });
-        console.log(`Captured ${target.name} screen ${index + 1}/${frameCount}: ${outputPath}`);
+        captured.push({
+          name: target.name,
+          frame: index + 1,
+          viewport: profile.label,
+          title: pageInfo.title,
+          outputPath,
+        });
+        console.log(`Captured ${target.name} screen ${index + 1}/${frameCount} (${profile.label}): ${outputPath}`);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
