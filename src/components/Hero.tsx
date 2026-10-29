@@ -33,21 +33,21 @@ export function Hero() {
             </div>
 
             <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-accent-600 dark:text-accent-400">
-              Personal portfolio
+              {profile.name} <span className="mx-1 text-navy-300 dark:text-navy-600">/</span> Software Engineer
             </p>
-            <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-navy-900 dark:text-navy-50 sm:text-5xl lg:text-6xl">
-              {profile.name}
+            <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.04] tracking-tight text-navy-950 dark:text-white sm:text-5xl lg:text-7xl">
+              I build software that <span className="bg-gradient-to-r from-accent-600 via-sky-500 to-accent-400 bg-clip-text text-transparent">solves real-world problems.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg font-semibold leading-relaxed text-accent-700 dark:text-accent-300 sm:text-xl">
-              {profile.headline}
+            <p className="mt-6 max-w-xl text-lg font-semibold leading-relaxed text-navy-800 dark:text-navy-100 sm:text-xl">
+              Backend systems, APIs, and cloud applications built with purpose.
             </p>
-            <p className="mt-5 max-w-xl text-base leading-8 text-navy-600 dark:text-navy-300 sm:text-lg">
+            <p className="mt-4 max-w-xl text-base leading-8 text-navy-600 dark:text-navy-300 sm:text-lg">
               {profile.summary}
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/#projects" className="btn-primary">
-                <FolderGit2 className="h-4 w-4" /> Explore projects
+                <FolderGit2 className="h-4 w-4" /> Explore my work
               </Link>
               <Link to="/#contact" className="btn-secondary">
                 <Mail className="h-4 w-4" /> Contact me
@@ -57,6 +57,14 @@ export function Hero() {
                   <FileDown className="h-4 w-4" /> Download CV
                 </a>
               )}
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center gap-2" aria-label="Core technologies">
+              {['Go', 'Python', 'TypeScript', 'APIs', 'Cloud'].map((technology) => (
+                <span key={technology} className="rounded-full border border-navy-200/80 bg-white/70 px-3 py-1.5 font-mono text-xs font-medium text-navy-600 backdrop-blur dark:border-navy-700/80 dark:bg-navy-900/70 dark:text-navy-300">
+                  {technology}
+                </span>
+              ))}
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-navy-500 dark:text-navy-400">
