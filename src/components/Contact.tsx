@@ -32,6 +32,7 @@ export function Contact() {
     e.preventDefault();
     const form = e.currentTarget;
     const formData = new FormData(form);
+    setStatus('idle');
 
     // Silently discard submissions that fill the hidden honeypot field.
     if (String(formData.get('website') ?? '').trim()) {
@@ -189,7 +190,7 @@ export function Contact() {
                 }`}
               />
               {errors.message && <p id="message-error" className="mt-1.5 text-xs text-error-500">{errors.message}</p>}
-              <p className="mt-1 text-right text-xs text-navy-400">{'Maximum 5,000 characters'}</p>
+              <p className="mt-1 text-right text-xs text-navy-400">Maximum 5,000 characters</p>
             </div>
 
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
