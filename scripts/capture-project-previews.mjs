@@ -3,27 +3,12 @@ import { mkdir, access } from 'node:fs/promises';
 import path from 'node:path';
 
 const outputDirectory = path.resolve('public/project-previews');
+const frameCount = 6;
 const targets = [
-  {
-    slug: 'aije',
-    name: 'AIJE',
-    url: 'https://aije-development-roadmap.pages.dev/',
-  },
-  {
-    slug: 'school-management-platform',
-    name: 'School Management Platform',
-    url: 'https://stonez-school-management.onojamondayojonugba.workers.dev/',
-  },
-  {
-    slug: 'career-care-center',
-    name: 'Career Care Center',
-    url: 'https://careercarecenter.com.ng/',
-  },
-  {
-    slug: 'stonez-digital-platform',
-    name: 'Stonez Digital Platform',
-    url: 'https://stonez-digital-platform.pages.dev/',
-  },
+  { slug: 'aije', name: 'AIJE', url: 'https://aije-development-roadmap.pages.dev/' },
+  { slug: 'school-management-platform', name: 'School Management Platform', url: 'https://stonez-school-management.onojamondayojonugba.workers.dev/' },
+  { slug: 'career-care-center', name: 'Career Care Center', url: 'https://careercarecenter.com.ng/' },
+  { slug: 'stonez-digital-platform', name: 'Stonez Digital Platform', url: 'https://stonez-digital-platform.pages.dev/' },
 ];
 
 await mkdir(outputDirectory, { recursive: true });
@@ -51,7 +36,7 @@ try {
       }
 
       await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {});
-      await page.waitForTimeout(1_200);
+      await page.waitForTimeout(1_000);
 
       const pageInfo = await page.evaluate(() => ({
         title: document.title,
@@ -66,7 +51,7 @@ try {
         throw new Error('The site returned an access challenge instead of its normal page.');
       }
 
-      // Public landing pages can prefill demo or personal credentials. Never publish form values in a preview.
+      // Never publish values that may have been prefilled into public/demo forms.
       await page.evaluate(() => {
         for (const field of document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea')) {
           if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
@@ -76,19 +61,35 @@ try {
           }
         }
       });
-      await page.waitForTimeout(250);
 
-      const outputPath = path.join(outputDirectory, `${target.slug}.png`);
-      await page.screenshot({
-        path: outputPath,
-        type: 'png',
-        animations: 'disabled',
-        caret: 'hide',
-        fullPage: false,
-      });
+      // Use the page's actual scrollable content to capture a sequence of distinct viewport views.
+      const maxScroll = await page.evaluate(() =>
+        Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+      );
+      const positions = Array.from({ length: frameCount }, (_, index) =>
+        Math.round(maxScroll * index / (frameCount - 1)),
+      );
 
-      captured.push({ name: target.name, title: pageInfo.title, outputPath });
-      console.log(`Captured ${target.name}: ${pageInfo.title} -> ${outputPath}`);
+      for (let index = 0; index < positions.length; index += 1) {
+        await page.evaluate((top) => window.scrollTo({ top, left: 0, behavior: 'instant' }), positions[index]);
+        await page.waitForTimeout(index === 0 ? 350 : 500);
+
+        const fileName = index === 0
+          ? `${target.slug}.png`
+          : `${target.slug}-${String(index + 1).padStart(2, '0')}.png`;
+        const outputPath = path.join(outputDirectory, fileName);
+
+        await page.screenshot({
+          path: outputPath,
+          type: 'png',
+          animations: 'disabled',
+          caret: 'hide',
+          fullPage: false,
+        });
+
+        captured.push({ name: target.name, frame: index + 1, title: pageInfo.title, outputPath });
+        console.log(`Captured ${target.name} screen ${index + 1}/${frameCount}: ${outputPath}`);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       skipped.push({ name: target.name, url: target.url, message });
@@ -101,22 +102,35 @@ try {
   await browser.close();
 }
 
-const existing = [];
+const available = [];
 for (const target of targets) {
-  try {
-    await access(path.join(outputDirectory, `${target.slug}.png`));
-    existing.push(target.slug);
-  } catch {
-    // No screenshot exists yet for this project.
+  let frames = 0;
+  for (let index = 1; index <= frameCount; index += 1) {
+    const fileName = index === 1
+      ? `${target.slug}.png`
+      : `${target.slug}-${String(index).padStart(2, '0')}.png`;
+    try {
+      await access(path.join(outputDirectory, fileName));
+      frames += 1;
+    } catch {
+      // A screenshot may not exist if the target site failed to render.
+    }
   }
+  available.push({ name: target.name, slug: target.slug, frames });
 }
 
-console.log(`Project previews captured: ${captured.length}/${targets.length}; available files: ${existing.length}/${targets.length}.`);
+console.log(`Captured ${captured.length} screenshots across ${targets.length} projects.`);
+for (const item of available) console.log(`- ${item.name}: ${item.frames}/${frameCount} screenshots available.`);
 if (skipped.length) {
-  console.log('Sites not captured this run:');
+  console.log('Sites with capture errors:');
   for (const item of skipped) console.log(`- ${item.name} (${item.url}): ${item.message}`);
 }
 
-if (existing.length === 0) {
-  throw new Error('No project previews are available. Fix the site/network issues before publishing screenshots.');
+// Require all six frames for every project before publishing the gallery set.
+const incomplete = available.filter((item) => item.frames < frameCount);
+if (incomplete.length === targets.length) {
+  throw new Error('No usable project screenshot galleries were captured.');
+}
+if (incomplete.length) {
+  throw new Error(`Screenshot gallery incomplete for: ${incomplete.map((item) => item.name).join(', ')}. Refusing to publish a partial set.`);
 }

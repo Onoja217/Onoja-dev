@@ -1,8 +1,53 @@
 import { Link } from '@/lib/router';
-import { ArrowRight, Compass, ExternalLink, Github, GraduationCap, Layers, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ExternalLink, Github } from 'lucide-react';
 import { useReveal } from '@/hooks/useReveal';
 import { projects } from '@/data/portfolio';
 import { ProjectStatusBadge } from '@/components/ProjectStatusBadge';
+
+const previewFrames = ['01', '02', '03', '04', '05', '06'] as const;
+
+function ProjectGallery({ slug, title }: { slug: string; title: string }) {
+  // The first frame keeps the existing stable filename; subsequent frames are refreshed by the capture workflow.
+  const frames = previewFrames.map((frame, index) => ({
+    frame,
+    src: index === 0 ? `/project-previews/${slug}.png` : `/project-previews/${slug}-${frame}.png`,
+  }));
+
+  return (
+    <div
+      className="project-gallery"
+      data-testid={`project-gallery-${slug}`}
+      role="region"
+      aria-label={`${title} screenshot gallery`}
+      tabIndex={0}
+    >
+      <div className="project-gallery__track">
+        {[...frames, ...frames].map((image, index) => (
+          <figure
+            key={`${image.frame}-${index}`}
+            className="project-gallery__frame"
+            aria-hidden={index >= frames.length ? true : undefined}
+          >
+            <img
+              data-testid={index === 0 ? `project-preview-${slug}` : undefined}
+              src={image.src}
+              alt={index >= frames.length ? '' : `${title} website screenshot ${image.frame} of 06`}
+              loading={index < 2 ? 'eager' : 'lazy'}
+              decoding="async"
+              draggable={false}
+              onError={(event) => {
+                event.currentTarget.closest('figure')?.setAttribute('hidden', 'true');
+              }}
+            />
+            <figcaption>{`SCREEN ${image.frame}`}</figcaption>
+          </figure>
+        ))}
+      </div>
+      <div className="project-gallery__scrim" aria-hidden="true" />
+      <span className="project-gallery__hint" aria-hidden="true">Continuous product preview <span>↗</span></span>
+    </div>
+  );
+}
 
 export function Projects() {
   const ref = useReveal<HTMLDivElement>();
@@ -17,7 +62,7 @@ export function Projects() {
               Projects built around real problems.
             </h2>
             <p className="mt-4 text-navy-600 dark:text-navy-300">
-              Explore the problem, implementation, engineering decisions, and current status behind each project. Work in progress is labelled clearly.
+              Explore each product through a continuous gallery of real website screens, alongside the engineering decisions and current project status.
             </p>
           </div>
           <a href="https://github.com/Onoja217" target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-accent-700 transition-colors hover:text-accent-500 dark:text-accent-300">
@@ -28,25 +73,8 @@ export function Projects() {
         <div className="mt-10 grid gap-6 sm:grid-cols-2">
           {projects.map((project) => (
             <article key={project.slug} className="card-surface card-surface-hover group flex flex-col overflow-hidden">
-              <div className="relative min-h-44 overflow-hidden border-b border-navy-100 bg-gradient-to-br from-navy-800 via-navy-900 to-navy-950 dark:border-navy-800">
-                <ProjectCover slug={project.cover} />
-                <img
-                  data-testid={`project-preview-${project.slug}`}
-                  src={`/project-previews/${project.slug}.png`}
-                  alt={`Screenshot preview of the ${project.title} website`}
-                  loading="lazy"
-                  decoding="async"
-                  className="absolute inset-0 z-10 h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
-                  onError={(event) => {
-                    event.currentTarget.style.display = 'none';
-                    const label = event.currentTarget.parentElement?.querySelector('[data-preview-label]');
-                    if (label instanceof HTMLElement) label.style.display = 'none';
-                  }}
-                />
-                <div className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-navy-950/65 via-navy-950/5 to-navy-950/10" />
-                <span data-preview-label className="absolute left-4 top-4 z-30 rounded-full border border-white/25 bg-navy-950/65 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-sm">
-                  Website preview
-                </span>
+              <div className="relative overflow-hidden border-b border-navy-100 bg-gradient-to-br from-navy-800 via-navy-900 to-navy-950 dark:border-navy-800">
+                <ProjectGallery slug={project.slug} title={project.title} />
                 <div className="absolute right-4 top-4 z-30">
                   <ProjectStatusBadge status={project.status} />
                 </div>
@@ -88,33 +116,5 @@ export function Projects() {
         </div>
       </div>
     </section>
-  );
-}
-
-function ProjectCover({ slug }: { slug: string }) {
-  const covers = {
-    'community-safety': { Icon: ShieldCheck, label: 'Community safety', code: '01', tone: 'from-emerald-400/20 to-cyan-400/5' },
-    'school-management': { Icon: GraduationCap, label: 'Education systems', code: '02', tone: 'from-sky-400/20 to-indigo-400/5' },
-    'career-care': { Icon: Compass, label: 'Career development', code: '03', tone: 'from-amber-400/20 to-orange-400/5' },
-    'stonez-digital': { Icon: Layers, label: 'Digital products', code: '04', tone: 'from-violet-400/20 to-blue-400/5' },
-  };
-  const cover = covers[slug as keyof typeof covers] ?? { Icon: Layers, label: 'Software project', code: '—', tone: 'from-blue-400/20 to-cyan-400/5' };
-  const Icon = cover.Icon;
-
-  return (
-    <div className={`absolute inset-0 flex items-center justify-between bg-gradient-to-br ${cover.tone} px-7 sm:px-9`}>
-      <div>
-        <p className="font-mono text-xs font-semibold tracking-[0.18em] text-sky-200/70">PROJECT / {cover.code}</p>
-        <p className="mt-3 text-lg font-semibold text-white">{cover.label}</p>
-        <div className="mt-4 flex gap-1.5" aria-hidden="true">
-          <span className="h-1 w-10 rounded-full bg-sky-300/70" />
-          <span className="h-1 w-5 rounded-full bg-white/25" />
-          <span className="h-1 w-3 rounded-full bg-white/15" />
-        </div>
-      </div>
-      <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl border border-white/15 bg-white/5 text-sky-100 shadow-lg backdrop-blur-sm sm:h-24 sm:w-24">
-        <Icon className="h-10 w-10 sm:h-12 sm:w-12" strokeWidth={1.4} aria-hidden="true" />
-      </div>
-    </div>
   );
 }
