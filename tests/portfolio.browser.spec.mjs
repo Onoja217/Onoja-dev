@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 
 test('homepage renders the portfolio identity and homepage metadata', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Onoja Monday Ojonugba' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Explore projects/i })).toBeVisible();
+  await expect(page.getByText('Onoja Monday Ojonugba', { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Explore my work/i })).toBeVisible();
   await expect(page).toHaveTitle('Onoja Monday Ojonugba | Software Engineer');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     'content',
@@ -68,7 +69,7 @@ test('Android-sized viewport has no horizontal overflow and keeps navigation usa
   await page.setViewportSize({ width: 393, height: 873 });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Toggle menu' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Onoja Monday Ojonugba' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
   const dimensions = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
     page: document.documentElement.scrollWidth,
