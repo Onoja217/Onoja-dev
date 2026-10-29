@@ -102,3 +102,33 @@ test('footer remains visible above the portrait backdrop at the end of the page'
   await expect(footer.getByText(/All rights reserved/)).toBeVisible();
   await expect(footer).toHaveCSS('z-index', '10');
 });
+
+test('project cards reference screenshot previews for all four selected projects', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const projectsSection = page.locator('#projects');
+  await projectsSection.scrollIntoViewIfNeeded();
+
+  const expected = [
+    ['aije', 'AIJE'],
+    ['school-management-platform', 'School Management Platform'],
+    ['career-care-center', 'Career Care Center'],
+    ['stonez-digital-platform', 'Stonez Digital Platform'],
+  ];
+
+  for (const [slug, title] of expected) {
+    const preview = page.getByTestId(`project-preview-${slug}`);
+    await expect(preview).toHaveAttribute('src', `/project-previews/${slug}.png`);
+    await expect(preview).toHaveAttribute('alt', `Screenshot preview of the ${title} website`);
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  }
+
+  await expect(projectsSection.getByRole('link', { name: 'Open Career Care Center website' })).toHaveAttribute(
+    'href',
+    'https://careercarecenter.com.ng/',
+  );
+  await expect(projectsSection.getByRole('link', { name: 'Open Stonez Digital Platform website' })).toHaveAttribute(
+    'href',
+    'https://stonez-digital-platform.pages.dev/',
+  );
+});
