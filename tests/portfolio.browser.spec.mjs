@@ -60,9 +60,8 @@ test('portrait backdrop remains visible in dark mode', async ({ page }) => {
   await page.goto('/');
   const portrait = page.getByTestId('scroll-portrait-backdrop').locator('img');
   await expect(portrait).toBeVisible();
-  const opacity = await portrait.evaluate((image) => Number(getComputedStyle(image).opacity));
-  expect(opacity).toBeGreaterThan(0.2);
   await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
+  await expect.poll(async () => Number(await portrait.evaluate((image) => getComputedStyle(image).opacity))).toBeGreaterThan(0.2);
 });
 
 test('Android-sized viewport has no horizontal overflow and keeps navigation usable', async ({ page }) => {
@@ -86,9 +85,9 @@ test('portrait remains visible in dark mode on a phone-sized viewport', async ({
   });
   await page.goto('/');
   const portrait = page.getByTestId('scroll-portrait-backdrop').locator('img');
+  await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
   const opacity = await portrait.evaluate((image) => Number(getComputedStyle(image).opacity));
   expect(opacity).toBeGreaterThan(0.2);
-  await expect(portrait).toHaveCSS('filter', /brightness\(1\.22\)/);
 });
 
 
@@ -101,4 +100,34 @@ test('footer remains visible above the portrait backdrop at the end of the page'
   await expect(footer.getByText('Onoja Monday Ojonugba — Software Engineer')).toBeVisible();
   await expect(footer.getByText(/All rights reserved/)).toBeVisible();
   await expect(footer).toHaveCSS('z-index', '10');
+});
+
+test('project cards reference screenshot previews for all four selected projects', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const projectsSection = page.locator('#projects');
+  await projectsSection.scrollIntoViewIfNeeded();
+
+  const expected = [
+    ['aije', 'AIJE'],
+    ['school-management-platform', 'School Management Platform'],
+    ['career-care-center', 'Career Care Center'],
+    ['stonez-digital-platform', 'Stonez Digital Platform'],
+  ];
+
+  for (const [slug, title] of expected) {
+    const preview = page.getByTestId(`project-preview-${slug}`);
+    await expect(preview).toHaveAttribute('src', `/project-previews/${slug}.png`);
+    await expect(preview).toHaveAttribute('alt', `Screenshot preview of the ${title} website`);
+    await expect(projectsSection.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  }
+
+  await expect(projectsSection.getByRole('link', { name: 'Open Career Care Center website' })).toHaveAttribute(
+    'href',
+    'https://careercarecenter.com.ng/',
+  );
+  await expect(projectsSection.getByRole('link', { name: 'Open Stonez Digital Platform website' })).toHaveAttribute(
+    'href',
+    'https://stonez-digital-platform.pages.dev/',
+  );
 });
