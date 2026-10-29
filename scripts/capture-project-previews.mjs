@@ -94,6 +94,13 @@ try {
         );
       }
 
+      // Avoid making example placeholders look like default credentials in public screenshots.
+      for (let index = 0; index < fieldCount; index += 1) {
+        await editableTextFields
+          .nth(index)
+          .evaluate((field) => field.setAttribute('placeholder', ''));
+      }
+
       // Capture the actual site at several responsive breakpoints and scroll positions.
       // This also keeps the gallery varied when a product's landing page fits in one viewport.
       for (let index = 0; index < viewportProfiles.length; index += 1) {
