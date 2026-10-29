@@ -18,7 +18,7 @@ test('direct project URL renders the AIJE case study and project metadata', asyn
   await expect(page.getByRole('heading', { name: 'AIJE', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Current status' })).toBeVisible();
   await expect(page.getByText('In development.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Project Roadmap' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Project Roadmap', exact: true })).toHaveAttribute(
     'href',
     'https://github.com/Onoja217/AIJE-Development-Roadmap',
   );
