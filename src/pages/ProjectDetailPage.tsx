@@ -71,7 +71,7 @@ export function ProjectDetailPage() {
                 rel="noopener noreferrer"
                 className="btn-secondary"
               >
-                <Github className="h-4 w-4" /> Source Code
+                <Github className="h-4 w-4" /> {project.repositoryLabel ?? 'Source Code'}
               </a>
             )}
           </div>
@@ -168,7 +168,7 @@ export function ProjectDetailPage() {
             )}
             {project.repositoryPublic !== false && (
               <a href={project.repository} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-                <Github className="h-4 w-4" /> View repository
+                <Github className="h-4 w-4" /> View {project.repositoryLabel ? project.repositoryLabel.toLowerCase() : 'repository'}
               </a>
             )}
           </div>
