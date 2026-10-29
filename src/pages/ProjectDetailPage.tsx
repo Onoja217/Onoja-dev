@@ -64,15 +64,22 @@ export function ProjectDetailPage() {
                 <ExternalLink className="h-4 w-4" /> Live Demo
               </a>
             )}
-            <a
-              href={project.repository}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-secondary"
-            >
-              <Github className="h-4 w-4" /> Source Code
-            </a>
+            {project.repositoryPublic !== false && (
+              <a
+                href={project.repository}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary"
+              >
+                <Github className="h-4 w-4" /> Source Code
+              </a>
+            )}
           </div>
+          {project.repositoryPublic === false && (
+            <p className="mt-4 text-sm text-navy-500 dark:text-navy-400">
+              Source code is not publicly accessible for this project.
+            </p>
+          )}
         </div>
       </header>
 
@@ -159,9 +166,11 @@ export function ProjectDetailPage() {
                 <ExternalLink className="h-4 w-4" /> {project.website.replace('https://', '')}
               </a>
             )}
-            <a href={project.repository} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-              <Github className="h-4 w-4" /> View repository
-            </a>
+            {project.repositoryPublic !== false && (
+              <a href={project.repository} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+                <Github className="h-4 w-4" /> View repository
+              </a>
+            )}
           </div>
         </div>
       </div>
