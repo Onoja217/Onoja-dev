@@ -66,6 +66,18 @@ try {
         throw new Error('The site returned an access challenge instead of its normal page.');
       }
 
+      // Public landing pages can prefill demo or personal credentials. Never publish form values in a preview.
+      await page.evaluate(() => {
+        for (const field of document.querySelectorAll('input:not([type="hidden"]), textarea')) {
+          if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+            field.value = '';
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+            field.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+      });
+      await page.waitForTimeout(250);
+
       const outputPath = path.join(outputDirectory, `${target.slug}.png`);
       await page.screenshot({
         path: outputPath,
