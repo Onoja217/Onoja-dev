@@ -63,5 +63,5 @@ jobs:
             echo "Project screenshots are unchanged; nothing to commit."
             exit 0
           fi
-          git commit -m "Refresh project website previews [skip ci]"
+          git commit -m "Refresh project website previews"
           git push origin HEAD:main

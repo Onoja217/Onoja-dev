@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { mkdir, access } from 'node:fs/promises';
+import { mkdir, open, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 const outputDirectory = path.resolve('public/project-previews');
@@ -20,6 +20,18 @@ const targets = [
 ];
 
 await mkdir(outputDirectory, { recursive: true });
+
+// Remove old frames first so a failed capture cannot leave stale or empty files in the gallery.
+const expectedPreviewPaths = targets.flatMap(({ slug }) =>
+  Array.from({ length: frameCount }, (_, index) =>
+    path.join(
+      outputDirectory,
+      index === 0 ? `${slug}.png` : `${slug}-${String(index + 1).padStart(2, '0')}.png`,
+    ),
+  ),
+);
+for (const previewPath of expectedPreviewPaths) await rm(previewPath, { force: true });
+
 const browser = await chromium.launch({ headless: true });
 const captured = [];
 const skipped = [];
@@ -126,7 +138,20 @@ for (const target of targets) {
       ? `${target.slug}.png`
       : `${target.slug}-${String(index).padStart(2, '0')}.png`;
     try {
-      await access(path.join(outputDirectory, fileName));
+      const filePath = path.join(outputDirectory, fileName);
+      const fileInfo = await stat(filePath);
+      if (fileInfo.size < 1024) continue;
+
+      const handle = await open(filePath, 'r');
+      const signature = Buffer.alloc(8);
+      try {
+        await handle.read(signature, 0, signature.length, 0);
+      } finally {
+        await handle.close();
+      }
+
+      const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      if (!signature.equals(pngSignature)) continue;
       frames += 1;
     } catch {
       // A screenshot may not exist if the target site failed to render.

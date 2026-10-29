@@ -51,11 +51,11 @@ jobs:
       - name: Run browser regression tests
         run: npx playwright test
 
-      - name: Upload browser test diagnostics
-        if: ${{ failure() }}
+      - name: Upload browser test and visual audit artifacts
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: portfolio-browser-test-diagnostics
+          name: portfolio-browser-visual-audit
           path: |
             test-results/
             playwright-report/

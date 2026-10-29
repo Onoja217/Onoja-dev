@@ -105,9 +105,13 @@ export function Projects() {
                         <ExternalLink className="h-3.5 w-3.5" /> Live site
                       </a>
                     )}
-                    <a href={project.repository} target="_blank" rel="noopener noreferrer" aria-label={`Open ${project.title} source repository`} className="inline-flex items-center gap-1.5 text-xs font-medium text-navy-500 hover:text-accent-600 dark:text-navy-400 dark:hover:text-accent-300">
-                      <Github className="h-3.5 w-3.5" /> Source
-                    </a>
+                    {project.repositoryPublic !== false ? (
+                      <a href={project.repository} target="_blank" rel="noopener noreferrer" aria-label={`Open ${project.title} ${project.repositoryLabel ? project.repositoryLabel.toLowerCase() : 'source repository'}`} className="inline-flex items-center gap-1.5 text-xs font-medium text-navy-500 hover:text-accent-600 dark:text-navy-400 dark:hover:text-accent-300">
+                        <Github className="h-3.5 w-3.5" /> {project.repositoryLabel ?? 'Source'}
+                      </a>
+                    ) : (
+                      <span className="text-xs font-medium text-navy-400 dark:text-navy-500">Source not public</span>
+                    )}
                   </div>
                 </div>
               </div>

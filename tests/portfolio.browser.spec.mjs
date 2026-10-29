@@ -18,7 +18,7 @@ test('direct project URL renders the AIJE case study and project metadata', asyn
   await expect(page.getByRole('heading', { name: 'AIJE', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Current status' })).toBeVisible();
   await expect(page.getByText('In development.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Source Code' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Project Roadmap', exact: true })).toHaveAttribute(
     'href',
     'https://github.com/Onoja217/AIJE-Development-Roadmap',
   );
@@ -149,4 +149,79 @@ test('project screenshot galleries animate continuously and respect reduced moti
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(gallery.locator('.project-gallery__track')).toHaveCSS('animation-name', 'none');
+});
+
+test('private project repositories are not presented as public source links', async ({ page }) => {
+  await page.goto('/');
+  const projectsSection = page.locator('#projects');
+  await projectsSection.scrollIntoViewIfNeeded();
+
+  for (const title of ['Career Care Center', 'Stonez Digital Platform']) {
+    await expect(
+      projectsSection.getByRole('link', { name: `Open ${title} source repository` }),
+    ).toHaveCount(0);
+  }
+  await expect(projectsSection.getByText('Source not public').first()).toBeVisible();
+
+  for (const slug of ['career-care-center', 'stonez-digital-platform']) {
+    await page.goto(`/projects/${slug}`);
+    await expect(page.getByText('Source code is not publicly accessible for this project.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Source Code' })).toHaveCount(0);
+  }
+});
+
+test('capture desktop and mobile visual-audit screenshots for the homepage and every project page', async ({ page }, testInfo) => {
+  const projects = [
+    ['aije', 'AIJE'],
+    ['school-management-platform', 'School Management Platform'],
+    ['career-care-center', 'Career Care Center'],
+    ['stonez-digital-platform', 'Stonez Digital Platform'],
+  ];
+  const revealFullPage = async () => {
+    const viewportHeight = page.viewportSize()?.height ?? 800;
+    const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let top = 0; top < pageHeight; top += Math.floor(viewportHeight * 0.65)) {
+      await page.evaluate((scrollTop) => window.scrollTo({ top: scrollTop, left: 0, behavior: 'instant' }), top);
+      await page.waitForTimeout(80);
+    }
+    await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
+    await page.waitForTimeout(200);
+  };
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
+  await revealFullPage();
+  await page.screenshot({
+    path: testInfo.outputPath('visual-audit-homepage-desktop.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+
+  await page.setViewportSize({ width: 393, height: 873 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
+  await revealFullPage();
+  await page.screenshot({
+    path: testInfo.outputPath('visual-audit-homepage-mobile.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+
+  for (const [slug, title] of projects) {
+    for (const viewport of [
+      { label: 'desktop', width: 1440, height: 1000 },
+      { label: 'mobile', width: 393, height: 873 },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto(`/projects/${slug}`);
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await revealFullPage();
+      await page.screenshot({
+        path: testInfo.outputPath(`visual-audit-${slug}-${viewport.label}.png`),
+        fullPage: true,
+        animations: 'disabled',
+      });
+    }
+  }
 });
