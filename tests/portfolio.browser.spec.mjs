@@ -177,10 +177,21 @@ test('capture desktop and mobile visual-audit screenshots for the homepage and e
     ['career-care-center', 'Career Care Center'],
     ['stonez-digital-platform', 'Stonez Digital Platform'],
   ];
+  const revealFullPage = async () => {
+    const viewportHeight = page.viewportSize()?.height ?? 800;
+    const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let top = 0; top < pageHeight; top += Math.floor(viewportHeight * 0.65)) {
+      await page.evaluate((scrollTop) => window.scrollTo(0, scrollTop), top);
+      await page.waitForTimeout(80);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+  };
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
+  await revealFullPage();
   await page.screenshot({
     path: testInfo.outputPath('visual-audit-homepage-desktop.png'),
     fullPage: true,
@@ -190,6 +201,7 @@ test('capture desktop and mobile visual-audit screenshots for the homepage and e
   await page.setViewportSize({ width: 393, height: 873 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
+  await revealFullPage();
   await page.screenshot({
     path: testInfo.outputPath('visual-audit-homepage-mobile.png'),
     fullPage: true,
@@ -204,6 +216,7 @@ test('capture desktop and mobile visual-audit screenshots for the homepage and e
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto(`/projects/${slug}`);
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await revealFullPage();
       await page.screenshot({
         path: testInfo.outputPath(`visual-audit-${slug}-${viewport.label}.png`),
         fullPage: true,
