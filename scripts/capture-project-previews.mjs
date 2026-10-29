@@ -126,8 +126,8 @@ if (skipped.length) {
   for (const item of skipped) console.log(`- ${item.name} (${item.url}): ${item.message}`);
 }
 
-// Require at least three frames for every project before publishing the gallery set.
-const incomplete = available.filter((item) => item.frames < 3);
+// Require all six frames for every project before publishing the gallery set.
+const incomplete = available.filter((item) => item.frames < frameCount);
 if (incomplete.length === targets.length) {
   throw new Error('No usable project screenshot galleries were captured.');
 }
