@@ -114,7 +114,7 @@ export const projects: Project[] = [
     description:
       'A school management application designed to support educational administration, user roles, student enrollment, attendance, assessments, academic results, and related school workflows.',
     status: 'pilot-validation',
-    technologies: ['TypeScript', 'Role-based access', 'PostgreSQL', 'Frontend integration'],
+    technologies: ['Go', 'Gin', 'GORM', 'PostgreSQL / Supabase', 'Next.js', 'React', 'TypeScript', 'Cloudflare Pages & Render'],
     repository: 'https://github.com/Stonez-Digital/user-management-app',
     cover: 'school-management',
     caseStudy: {
@@ -133,11 +133,11 @@ export const projects: Project[] = [
         'Testing functionality and preparing the platform for pilot validation.',
       ],
       architecture:
-        'A role-aware application where each user type sees the actions available to them. The frontend communicates with a backend that enforces roles and persists records in a relational database, keeping enrollment, attendance, and results linked to the right entities.',
+        'A Next.js/React frontend communicates with a Go/Gin API. The backend uses GORM with PostgreSQL/Supabase persistence, and the application is organized as a multi-tenant school-management foundation with school-scoped roles and records. The frontend is deployed on Cloudflare and the API on Render.',
       challenges:
-        'Modeling role-based permissions so that staff and administrators each have the correct, limited set of actions. The platform is being validated for pilot readiness rather than treated as finalized.',
+        'Maintaining correct school-level data boundaries across student, academic, finance, guardian, and portal workflows while keeping each role limited to the actions it should perform. The platform remains in pilot-readiness validation rather than being presented as a completed school rollout.',
       testing:
-        'Testing covers role-based access, data entry flows, and error handling. The focus during this phase is confirming that the right users can perform the right actions and that records persist correctly.',
+        'Current quality work emphasizes tenant isolation, school-scoped reads and mutations, role/profile consistency, data integrity, and production verification. The project remains in pilot-readiness validation; no real-school pilot is claimed.',
     },
   },
   {
