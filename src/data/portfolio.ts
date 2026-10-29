@@ -184,7 +184,7 @@ export const projects: Project[] = [
     description:
       'A professional digital platform showcasing software development services, project work, and digital solutions.',
     status: 'live',
-    technologies: ['Frontend engineering', 'Web development', 'Integration', 'Deployment'],
+    technologies: ['React 18', 'TypeScript', 'Vite', 'Supabase Auth & Database', 'Cloudflare Pages', 'Pages Functions'],
     website: 'https://stonez-digital-platform.pages.dev/',
     repository: 'https://github.com/Stonez-Digital/Stonez-Digital-Platform',
     repositoryPublic: false,
@@ -199,16 +199,16 @@ export const projects: Project[] = [
         'Integrate services and content into a cohesive experience.',
       ],
       role: [
-        'Building the frontend and overall web application.',
-        'Integrating content and services into the platform.',
-        'Deploying and maintaining the live site.',
+        'Building and maintaining the React/TypeScript frontend and overall site structure.',
+        'Integrating Supabase authentication, database access, and the contact submission flow.',
+        'Deploying and maintaining the site and same-origin Pages Function on Cloudflare Pages.',
       ],
       architecture:
-        'A frontend web application deployed to Cloudflare Pages, organized to present services and project work clearly, with responsive layouts and fast loading across devices.',
+        'A React 18 + TypeScript frontend built with Vite and deployed on Cloudflare Pages. Supabase provides authentication, database access, and the contact Edge Function; a same-origin Cloudflare Pages Function proxies public contact submissions without exposing server credentials in the browser.',
       challenges:
-        'Keeping the presentation clean and professional while covering several service areas. The focus is on clear communication of capability rather than dense marketing copy.',
+        'Keeping the public contact path dependable while preventing unauthorized access and bot submissions. The design relies on server-side validation, Turnstile, rate limiting, and Supabase Row Level Security rather than trusting browser-side checks alone.',
       testing:
-        'The platform is live and deployed. Verification covers responsive layouts, link integrity, and that the deployed site loads and reads correctly across devices.',
+        'Quality work covers linting, TypeScript checks, production builds, and browser regressions. Contact-flow verification includes origin restrictions, bot-token rejection, no-secret rejection, and no-write checks; admin access remains guarded by authentication and database policies.',
     },
   },
 ];
