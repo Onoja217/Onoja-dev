@@ -30,7 +30,24 @@ export function Projects() {
             <article key={project.slug} className="card-surface card-surface-hover group flex flex-col overflow-hidden">
               <div className="relative min-h-44 overflow-hidden border-b border-navy-100 bg-gradient-to-br from-navy-800 via-navy-900 to-navy-950 dark:border-navy-800">
                 <ProjectCover slug={project.cover} />
-                <div className="absolute right-4 top-4">
+                <img
+                  data-testid={`project-preview-${project.slug}`}
+                  src={`/project-previews/${project.slug}.png`}
+                  alt={`Screenshot preview of the ${project.title} website`}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 z-10 h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none';
+                    const label = event.currentTarget.parentElement?.querySelector('[data-preview-label]');
+                    if (label instanceof HTMLElement) label.style.display = 'none';
+                  }}
+                />
+                <div className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-navy-950/65 via-navy-950/5 to-navy-950/10" />
+                <span data-preview-label className="absolute left-4 top-4 z-30 rounded-full border border-white/25 bg-navy-950/65 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-sm">
+                  Website preview
+                </span>
+                <div className="absolute right-4 top-4 z-30">
                   <ProjectStatusBadge status={project.status} />
                 </div>
               </div>
