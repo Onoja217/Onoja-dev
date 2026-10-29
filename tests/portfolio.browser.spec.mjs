@@ -150,3 +150,22 @@ test('project screenshot galleries animate continuously and respect reduced moti
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(gallery.locator('.project-gallery__track')).toHaveCSS('animation-name', 'none');
 });
+
+test('private project repositories are not presented as public source links', async ({ page }) => {
+  await page.goto('/');
+  const projectsSection = page.locator('#projects');
+  await projectsSection.scrollIntoViewIfNeeded();
+
+  for (const title of ['Career Care Center', 'Stonez Digital Platform']) {
+    await expect(
+      projectsSection.getByRole('link', { name: `Open ${title} source repository` }),
+    ).toHaveCount(0);
+  }
+  await expect(projectsSection.getByText('Source not public').first()).toBeVisible();
+
+  for (const slug of ['career-care-center', 'stonez-digital-platform']) {
+    await page.goto(`/projects/${slug}`);
+    await expect(page.getByText('Source code is not publicly accessible for this project.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Source Code' })).toHaveCount(0);
+  }
+});
