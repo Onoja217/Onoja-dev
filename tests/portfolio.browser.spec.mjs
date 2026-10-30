@@ -13,6 +13,15 @@ test('homepage renders the portfolio identity and homepage metadata', async ({ p
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', /\/$/);
 });
 
+test('AI credential fallback label is consistent in certifications and resume sections', async ({ page }) => {
+  await page.goto('/');
+  const officialDetails = 'View official credential details';
+  const credentialUrl = 'https://www.credly.com/org/ibm-skillsbuild/badge/artificial-intelligence-fundamentals';
+
+  await expect(page.locator('#certifications').getByRole('link', { name: officialDetails })).toHaveAttribute('href', credentialUrl);
+  await expect(page.locator('#resume').getByRole('link', { name: officialDetails })).toHaveAttribute('href', credentialUrl);
+});
+
 test('direct project URL renders the AIJE case study and project metadata', async ({ page }) => {
   await page.goto('/projects/aije');
   await expect(page.getByRole('heading', { name: 'AIJE', exact: true })).toBeVisible();
