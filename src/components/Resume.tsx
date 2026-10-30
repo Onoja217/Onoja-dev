@@ -147,7 +147,7 @@ export function Resume() {
                         rel="noopener noreferrer"
                         className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-accent-600 hover:underline dark:text-accent-400"
                       >
-                        Verify credential <ArrowUpRight className="h-3.5 w-3.5" />
+                        {cert.linkLabel ?? 'Verify credential'} <ArrowUpRight className="h-3.5 w-3.5" />
                       </a>
                     )}
                   </div>

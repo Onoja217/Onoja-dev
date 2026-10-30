@@ -218,6 +218,7 @@ export type Certification = {
   issuer: string;
   date?: string;
   link?: string;
+  linkLabel?: string;
 };
 
 export const certifications: Certification[] = [
@@ -225,7 +226,10 @@ export const certifications: Certification[] = [
     title: 'Artificial Intelligence Fundamentals',
     issuer: 'IBM SkillsBuild',
     date: 'Dec 5, 2025',
-    link: 'https://www.credly.com/badges/7bf47ad6-717b-48db-acf5-ac3d3e4c938a/public_url',
+    // The personal badge URL currently returns Credly's “Unable to verify badge” error.
+    // Link to IBM SkillsBuild's official credential description until Credly restores verification.
+    link: 'https://www.credly.com/org/ibm-skillsbuild/badge/artificial-intelligence-fundamentals',
+    linkLabel: 'View official credential details',
   },
   { title: 'Cybersecurity Fundamentals', issuer: 'IBM SkillsBuild', date: undefined, link: 'https://www.credly.com/badges/cae4ee7a-205f-4f57-82c6-c78f8babb79b' },
 ];
