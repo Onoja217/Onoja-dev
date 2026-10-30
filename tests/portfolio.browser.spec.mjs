@@ -187,6 +187,19 @@ test('dark-mode footer is visible on desktop and Android-sized mobile', async ({
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.addInitScript(() => window.localStorage.setItem('portfolio-theme', 'dark'));
     await page.goto('/');
+    // Reveal every scroll-animated section before taking a full-page screenshot.
+    // Scrolling straight to the footer leaves off-screen .reveal elements at opacity: 0.
+    const viewportHeight = page.viewportSize()?.height ?? 800;
+    const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let top = 0; top < pageHeight; top += Math.floor(viewportHeight * 0.65)) {
+      await page.evaluate((scrollTop) => window.scrollTo({ top: scrollTop, left: 0, behavior: 'instant' }), top);
+      await page.waitForTimeout(80);
+    }
+
+    for (const sectionId of ['about', 'skills', 'projects', 'resume', 'github', 'contact']) {
+      await expect(page.locator(`#${sectionId}`)).toBeVisible();
+    }
+
     const footer = page.getByRole('contentinfo');
     await footer.scrollIntoViewIfNeeded();
     await expect(footer).toBeVisible();
