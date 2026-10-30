@@ -179,6 +179,77 @@ test('private project repositories are not presented as public source links', as
   }
 });
 
+test('dark-mode footer is visible on desktop and Android-sized mobile', async ({ page }, testInfo) => {
+  for (const viewport of [
+    { label: 'desktop', width: 1440, height: 1000 },
+    { label: 'mobile', width: 393, height: 873 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.addInitScript(() => window.localStorage.setItem('portfolio-theme', 'dark'));
+    await page.goto('/');
+    const footer = page.getByRole('contentinfo');
+    await footer.scrollIntoViewIfNeeded();
+    await expect(footer).toBeVisible();
+    await expect(footer.getByText('Onoja Monday Ojonugba — Software Engineer')).toBeVisible();
+    await expect(footer.getByText(/All rights reserved/)).toBeVisible();
+    await expect(footer).toHaveCSS('z-index', '10');
+    await page.screenshot({
+      path: testInfo.outputPath(`visual-audit-footer-dark-${viewport.label}.png`),
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+});
+
+test('browser pages load without JavaScript exceptions or console errors', async ({ page }) => {
+  const consoleErrors = [];
+  const pageErrors = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  for (const path of [
+    '/',
+    '/projects/aije',
+    '/projects/school-management-platform',
+    '/projects/career-care-center',
+    '/projects/stonez-digital-platform',
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('body')).toBeVisible();
+  }
+
+  expect(pageErrors, 'uncaught browser exceptions').toEqual([]);
+  expect(consoleErrors, 'browser console errors').toEqual([]);
+});
+
+test('contact form shows field validation errors without submitting a message', async ({ page }) => {
+  await page.goto('/');
+  const contact = page.locator('#contact');
+  const form = contact.locator('form');
+  await form.getByRole('button', { name: 'Send Message' }).click();
+
+  await expect(contact.getByText('Please enter your name.')).toBeVisible();
+  await expect(contact.getByText('Please enter a valid email address.')).toBeVisible();
+  await expect(contact.getByText('Please add a subject.')).toBeVisible();
+  await expect(contact.getByText('Message must be at least 10 characters.')).toBeVisible();
+  await expect(form.getByRole('alert')).toHaveCount(0);
+});
+
+test('CV download responds with a real PDF from the built site', async ({ page, request, baseURL }) => {
+  await page.goto('/');
+  const cvLink = page.getByRole('link', { name: 'Download CV' });
+  await expect(cvLink).toHaveAttribute('href', '/Onoja_Monday_Ojonugba_CV.pdf');
+  await expect(cvLink).toHaveAttribute('download');
+
+  const response = await request.get(new URL('/Onoja_Monday_Ojonugba_CV.pdf', baseURL).toString());
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('application/pdf');
+  const bytes = await response.body();
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+});
+
 test('capture desktop and mobile visual-audit screenshots for the homepage and every project page', async ({ page }, testInfo) => {
   const projects = [
     ['aije', 'AIJE'],
