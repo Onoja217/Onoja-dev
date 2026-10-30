@@ -5,8 +5,8 @@ import {
   Cloud,
   Code2,
   Database,
+  FileDown,
   FileText,
-  Mail,
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
@@ -161,17 +161,18 @@ export function Resume() {
               <FileText className="h-6 w-6" />
             </span>
             <h3 className="mt-4 text-lg font-semibold text-navy-900 dark:text-navy-50">
-              Want the full CV?
+              Download the full CV
             </h3>
             <p className="mt-2 text-sm leading-6 text-navy-600 dark:text-navy-300">
               My CV covers my professional profile, technical skills, selected projects, certifications,
-              and career objective. Email me to request the current PDF copy.
+              and career objective. Download the current PDF copy directly.
             </p>
             <a
-              href={`mailto:${profile.email}?subject=Request%20for%20CV`}
+              href={profile.cvPath}
+              download
               className="btn-primary mt-5 w-full justify-center"
             >
-              <Mail className="h-4 w-4" /> Request my CV
+              <FileDown className="h-4 w-4" /> Download CV
             </a>
             <a
               href={profile.github}
