@@ -237,11 +237,20 @@ test('contact form shows field validation errors without submitting a message', 
   await expect(form.getByRole('alert')).toHaveCount(0);
 });
 
-test('CV download responds with a real PDF from the built site', async ({ page, request, baseURL }) => {
+test('CV download is available from the hero and resume sections and serves a real PDF', async ({ page, request, baseURL }) => {
   await page.goto('/');
-  const cvLink = page.getByRole('link', { name: 'Download CV' });
-  await expect(cvLink).toHaveAttribute('href', '/Onoja_Monday_Ojonugba_CV.pdf');
-  await expect(cvLink).toHaveAttribute('download');
+  const cvLinks = page.getByRole('link', { name: 'Download CV' });
+  await expect(cvLinks).toHaveCount(2);
+  for (const cvLink of await cvLinks.all()) {
+    await expect(cvLink).toHaveAttribute('href', '/Onoja_Monday_Ojonugba_CV.pdf');
+    await expect(cvLink).toHaveAttribute('download');
+  }
+
+  const resume = page.locator('#resume');
+  await expect(resume.getByRole('heading', { name: 'Download the full CV' })).toBeVisible();
+  await expect(resume.getByText(/Download the current PDF copy directly/)).toBeVisible();
+  await expect(resume.getByRole('link', { name: 'Request my CV' })).toHaveCount(0);
+  await expect(resume.locator('a[href^="mailto:"]')).toHaveCount(0);
 
   const response = await request.get(new URL('/Onoja_Monday_Ojonugba_CV.pdf', baseURL).toString());
   expect(response.status()).toBe(200);
