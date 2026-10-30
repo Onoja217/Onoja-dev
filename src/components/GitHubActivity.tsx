@@ -5,11 +5,13 @@ import { profile, projects } from '@/data/portfolio';
 export function GitHubActivity() {
   const ref = useReveal<HTMLDivElement>();
 
-  const featuredRepos = projects.map((p) => ({
-    title: p.title,
-    description: p.tagline,
-    url: p.repository,
-  }));
+  const featuredRepos = projects
+    .filter((project) => project.repositoryPublic !== false)
+    .map((project) => ({
+      title: project.title,
+      description: project.tagline,
+      url: project.repository,
+    }));
 
   return (
     <section id="github" className="section-pad scroll-mt-20 bg-white dark:bg-navy-900/40">
@@ -18,12 +20,12 @@ export function GitHubActivity() {
           <div className="max-w-2xl">
             <p className="heading-eyebrow">GitHub & Development Activity</p>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-navy-900 dark:text-navy-50 sm:text-4xl">
-              Selected repositories and source code.
+              Public repositories and project roadmaps.
             </h2>
             <p className="mt-4 text-navy-600 dark:text-navy-300">
-              I share my project source code openly. Below are selected repositories — visit my
-              GitHub profile for the full picture. I don't fabricate contribution counts or commit
-              histories.
+              These links lead to repositories and roadmaps that are publicly accessible. Some project
+              source repositories are private and are not presented as public code. Visit my GitHub
+              profile for other public work. I don't fabricate contribution counts or commit histories.
             </p>
           </div>
           <a
