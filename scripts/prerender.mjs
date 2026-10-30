@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { projects } from '../src/data/portfolio.ts';
 
-const SITE_ORIGIN = 'https://onoja-dev-portfolio.pages.dev';
+export const SITE_ORIGIN = 'https://onoja.is-a.dev';
 const SITE_NAME = 'Onoja Monday Ojonugba';
 
 function escapeHtml(value) {
@@ -30,6 +30,15 @@ function setMeta(html, attribute, key, content) {
   return html.replace('</head>', '  <meta ' + attribute + '="' + key + '" content="' + escapeHtml(content) + '" />' + String.fromCharCode(10) + '  </head>');
 }
 
+function setCanonical(html, url) {
+  const escapedUrl = escapeHtml(url);
+  const canonical = '<link rel="canonical" href="' + escapedUrl + '" />';
+  if (/<link\s+rel="canonical"\s+href="[^"]*"\s*\/>/.test(html)) {
+    return html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/>/, canonical);
+  }
+  return html.replace('</head>', '  ' + canonical + String.fromCharCode(10) + '  </head>');
+}
+
 function setTitle(html, title) {
   const safeTitle = escapeHtml(title);
   const start = html.indexOf('<title>');
@@ -52,6 +61,7 @@ export function renderProjectHtml(template, project) {
   const description = project.description;
   const url = SITE_ORIGIN + '/projects/' + project.slug;
   let html = setTitle(template, title);
+  html = setCanonical(html, url);
   html = setMeta(html, 'name', 'description', description);
   html = setMeta(html, 'property', 'og:type', 'article');
   html = setMeta(html, 'property', 'og:title', title);
@@ -65,6 +75,18 @@ export function renderProjectHtml(template, project) {
   return addCrawlableSummary(html, project.title, description);
 }
 
+export function renderSitemap(projectList, lastModified = new Date()) {
+  const date = lastModified.toISOString().slice(0, 10);
+  const urls = [
+    { path: '/', priority: '1.0' },
+    ...projectList.map((project) => ({ path: '/projects/' + project.slug, priority: '0.8' })),
+  ];
+  const entries = urls.map(({ path, priority }) =>
+    '  <url><loc>' + SITE_ORIGIN + path + '</loc><lastmod>' + date + '</lastmod><changefreq>monthly</changefreq><priority>' + priority + '</priority></url>'
+  );
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + entries.join('\n') + '\n</urlset>\n';
+}
+
 export async function prerenderProjectPages(outputDirectory) {
   const root = resolve(outputDirectory);
   const template = await readFile(join(root, 'index.html'), 'utf8');
@@ -75,6 +97,7 @@ export async function prerenderProjectPages(outputDirectory) {
     await writeFile(outputPath, renderProjectHtml(template, project), 'utf8');
     generated.push(outputPath);
   }
+  await writeFile(join(root, 'sitemap.xml'), renderSitemap(projects), 'utf8');
   return generated;
 }
 
@@ -82,6 +105,6 @@ const invokedPath = process.argv[1] ? resolve(process.argv[1]) : '';
 if (invokedPath === fileURLToPath(import.meta.url)) {
   const outputDirectory = process.argv[2] || 'dist';
   const generated = await prerenderProjectPages(outputDirectory);
-  console.log('Generated crawlable HTML for ' + generated.length + ' project routes:');
+  console.log('Generated crawlable HTML for ' + generated.length + ' project routes and sitemap.xml');
   for (const path of generated) console.log('- ' + path);
 }
