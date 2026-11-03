@@ -47,3 +47,12 @@ test('AI Fundamentals certification uses an accurately labelled official fallbac
   assert.equal(certification.linkLabel, 'View official credential details');
   assert.ok(!certification.link.includes('/earner/earned/share/'));
 });
+
+test('Fresh Culture portfolio entry links to its deployed website and remains accurately marked in development', () => {
+  const project = projects.find((item) => item.slug === 'fresh-culture-enterprises');
+  assert.ok(project, 'Fresh Culture Enterprises should be listed');
+  assert.equal(project.status, 'in-development');
+  assert.equal(project.website, 'https://freshcultureenterprises.pages.dev/');
+  assert.ok(project.technologies.includes('Supabase Auth'));
+  assert.ok(project.technologies.includes('Supabase Storage'));
+});
