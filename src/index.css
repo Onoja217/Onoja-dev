@@ -165,8 +165,9 @@
     background: linear-gradient(90deg, rgb(248 250 252 / 0.78), rgb(248 250 252 / 0.56));
   }
 
-  .dark .scroll-portrait-backdrop__image {
-    opacity: 0.32 !important;
+  html.dark .scroll-portrait-backdrop .scroll-portrait-backdrop__image {
+    /* Stronger mobile selector ensures dark-mode contrast wins over React's inline scroll opacity. */
+    opacity: 0.38 !important;
   }
 
   .dark .scroll-portrait-backdrop__wash {

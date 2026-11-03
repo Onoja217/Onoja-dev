@@ -214,11 +214,12 @@ export const projects: Project[] = [
   {
     slug: 'fresh-culture-enterprises',
     title: 'Fresh Culture Enterprises',
-    tagline: 'Business services & operations platform',
+    tagline: 'Construction, procurement & property services',
     description:
-      'A business platform in development for construction and renovation, procurement and supplies, cleaning, facility management, and repairs. The current foundation includes service pages, customer quote enquiries with optional attachments, and a protected staff dashboard for managing business content and enquiries.',
+      'A customer-facing business platform for construction and renovation, procurement and supplies, professional cleaning, facility management, and repairs. It brings service discovery, structured quote requests with supporting attachments, and protected staff content and enquiry management into one responsive experience.',
     status: 'in-development',
-    technologies: ['React 18', 'TypeScript', 'Vite', 'Tailwind CSS', 'Supabase'],
+    technologies: ['React 18', 'TypeScript', 'Vite', 'Tailwind CSS', 'Supabase Auth', 'PostgreSQL', 'Supabase Storage'],
+    website: 'https://freshcultureenterprises.pages.dev/',
     repository: 'https://github.com/Onoja217/Fresh-Culture-Enterprises',
     repositoryPublic: false,
     cover: 'fresh-culture-enterprises',
@@ -242,9 +243,9 @@ export const projects: Project[] = [
       architecture:
         'The current application uses React 18, TypeScript, Vite, Tailwind CSS, and React Router. Supabase provides authentication, PostgreSQL-backed data access, and storage for enquiry attachments. The application separates public customer workflows from protected staff administration, with database access governed by Supabase policies.',
       challenges:
-        'The key engineering challenge is to keep public enquiry submission convenient while protecting customer information and restricting administrative actions to authorized staff. The platform is being developed in stages, so planned operational modules are not represented as completed features.',
+        'The key engineering challenge is to keep quote requests simple for customers while protecting personal information, uploaded files, and staff-only operations. Public service content and private administration must remain clearly separated as the platform grows.',
       testing:
-        'The repository includes a TypeScript production-build and type-check workflow. Remaining release validation should cover the complete customer enquiry and attachment flow, staff authorization, database policies, mobile browser behavior, and the deployed production environment. The platform is in development and is not presented as a completed enterprise rollout.',
+        'The project includes automated TypeScript and production-build checks. Release validation focuses on end-to-end quote submission and attachment handling, staff authorization, database access policies, responsive mobile behavior, and production configuration. The platform remains in development; the public website is not presented as proof that every planned operational workflow is complete.',
     },
   },
 ];
