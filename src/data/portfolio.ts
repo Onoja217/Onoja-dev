@@ -211,6 +211,42 @@ export const projects: Project[] = [
         'Quality work covers linting, TypeScript checks, production builds, and browser regressions. Contact-flow verification includes origin restrictions, bot-token rejection, no-secret rejection, and no-write checks; admin access remains guarded by authentication and database policies.',
     },
   },
+  {
+    slug: 'fresh-culture-enterprises',
+    title: 'Fresh Culture Enterprises',
+    tagline: 'Business services & operations platform',
+    description:
+      'A business platform in development for construction and renovation, procurement and supplies, cleaning, facility management, and repairs. The current foundation includes service pages, customer quote enquiries with optional attachments, and a protected staff dashboard for managing business content and enquiries.',
+    status: 'in-development',
+    technologies: ['React 18', 'TypeScript', 'Vite', 'Tailwind CSS', 'Supabase'],
+    repository: 'https://github.com/Onoja217/Fresh-Culture-Enterprises',
+    repositoryPublic: false,
+    cover: 'fresh-culture-enterprises',
+    caseStudy: {
+      problem:
+        'Customers need a clear way to understand the company’s services and submit detailed project enquiries, while the business needs a central place to review requests and maintain its public-facing content.',
+      objectives: [
+        'Present the company’s construction, procurement, cleaning, facility management, and repair services.',
+        'Provide a structured quote-request and contact workflow for prospective customers.',
+        'Allow customers to include supporting photos or documents with quote requests.',
+        'Give authorized staff a protected workspace to manage enquiries, projects, testimonials, and company details.',
+        'Establish a maintainable foundation for further business operations workflows.',
+      ],
+      role: [
+        'Designing and developing the business website and service information architecture.',
+        'Building customer contact and quote-enquiry forms with validation and attachment handling.',
+        'Integrating Supabase authentication, database access, and file storage.',
+        'Developing the protected staff dashboard and content-management workflows.',
+        'Reviewing security, access controls, and production readiness as the platform evolves.',
+      ],
+      architecture:
+        'The current application uses React 18, TypeScript, Vite, Tailwind CSS, and React Router. Supabase provides authentication, PostgreSQL-backed data access, and storage for enquiry attachments. The application separates public customer workflows from protected staff administration, with database access governed by Supabase policies.',
+      challenges:
+        'The key engineering challenge is to keep public enquiry submission convenient while protecting customer information and restricting administrative actions to authorized staff. The platform is being developed in stages, so planned operational modules are not represented as completed features.',
+      testing:
+        'The repository includes a TypeScript production-build and type-check workflow. Remaining release validation should cover the complete customer enquiry and attachment flow, staff authorization, database policies, mobile browser behavior, and the deployed production environment. The platform is in development and is not presented as a completed enterprise rollout.',
+    },
+  },
 ];
 
 export type Certification = {
