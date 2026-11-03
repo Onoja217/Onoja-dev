@@ -210,7 +210,7 @@ export const projects: Project[] = [
       testing:
         'Quality work covers linting, TypeScript checks, production builds, and browser regressions. Contact-flow verification includes origin restrictions, bot-token rejection, no-secret rejection, and no-write checks; admin access remains guarded by authentication and database policies.',
     },
-  },,
+  },
   {
     slug: 'fresh-culture-enterprises',
     title: 'Fresh Culture Enterprises',
