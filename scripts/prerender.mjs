@@ -72,7 +72,10 @@ export function renderProjectHtml(template, project) {
   let html = setTitle(template, title);
   html = setCanonical(html, url);
   html = setMeta(html, 'name', 'description', description);
-  html = setMeta(html, 'property', 'og:type', 'article');
+  html = setMeta(html, 'name', 'author', SITE_NAME);
+  html = setMeta(html, 'property', 'og:type', 'website');
+  html = setMeta(html, 'property', 'og:site_name', SITE_NAME);
+  html = setMeta(html, 'property', 'og:locale', 'en_US');
   html = setMeta(html, 'property', 'og:title', title);
   html = setMeta(html, 'property', 'og:description', description);
   html = setMeta(html, 'property', 'og:url', url);
@@ -81,6 +84,22 @@ export function renderProjectHtml(template, project) {
   html = setMeta(html, 'name', 'twitter:title', title);
   html = setMeta(html, 'name', 'twitter:description', description);
   html = setMeta(html, 'name', 'twitter:image', SITE_ORIGIN + '/og-cover.svg');
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'CreativeWork',
+    '@id': url + '#project',
+    name: project.title,
+    description,
+    url,
+    creator: {
+      '@type': 'Person',
+      name: SITE_NAME,
+      url: SITE_ORIGIN + '/',
+    },
+    about: project.technologies,
+  };
+  const jsonLd = JSON.stringify(structuredData).replaceAll('<', '\\u003c');
+  html = html.replace('</head>', '  <script type="application/ld+json">' + jsonLd + '</script>\\n  </head>');
   return addCrawlableSummary(html, project.title, description);
 }
 
