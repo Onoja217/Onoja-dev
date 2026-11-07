@@ -40,8 +40,15 @@ test('build generates crawlable project HTML with canonical-domain metadata', as
       assert.ok(html.includes('<title>' + project.title + ' | Onoja Monday Ojonugba</title>'));
       assert.ok(html.includes('<link rel="canonical" href="' + canonicalUrl + '" />'));
       assert.ok(html.includes('name="description" content="' + project.description.replaceAll('&', '&amp;') + '"'));
+      assert.ok(html.includes('name="author" content="Onoja Monday Ojonugba"'));
+      assert.ok(html.includes('property="og:type" content="website"'));
+      assert.ok(html.includes('property="og:site_name" content="Onoja Monday Ojonugba"'));
+      assert.ok(html.includes('property="og:locale" content="en_US"'));
       assert.ok(html.includes('property="og:title" content="' + project.title + ' | Onoja Monday Ojonugba"'));
       assert.ok(html.includes('property="og:url" content="' + canonicalUrl + '"'));
+      assert.ok(html.includes('"@type":"CreativeWork"'));
+      assert.ok(html.includes('"name":"' + project.title + '"'));
+      for (const technology of project.technologies) assert.ok(html.includes(technology));
       assert.ok(html.includes('property="og:image" content="' + SITE_ORIGIN + '/og-cover.svg"'));
       assert.ok(html.includes('name="twitter:description" content="' + project.description.replaceAll('&', '&amp;') + '"'));
       assert.ok(html.includes('<h1>' + project.title + '</h1>'), 'static summary should be crawlable without JavaScript');
