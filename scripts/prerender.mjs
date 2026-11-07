@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { projects } from '../src/data/portfolio.ts';
+import { projects, profile } from '../src/data/portfolio.ts';
 
 export const SITE_ORIGIN = 'https://onoja.is-a.dev';
 const SITE_NAME = 'Onoja Monday Ojonugba';
@@ -49,11 +49,20 @@ function setTitle(html, title) {
   return html.replace('</head>', '  <title>' + safeTitle + '</title>' + String.fromCharCode(10) + '  </head>');
 }
 
-function addCrawlableSummary(html, title, description) {
+function addCrawlableSummary(html, title, description, linksHtml = '<p><a href="/">View all projects</a></p>') {
   const root = '<div id="root"></div>';
-  const rootFallback = '<main data-prerendered-summary="true"><h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(description) + '</p><p><a href="/">View all projects</a></p></main>';
+  const rootFallback = '<main data-prerendered-summary="true"><h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(description) + '</p>' + linksHtml + '</main>';
   if (!html.includes(root)) throw new Error('Expected an empty React root in the Vite HTML template');
   return html.replace(root, '<div id="root">' + rootFallback + '</div>');
+}
+
+export function renderHomeHtml(template) {
+  const links = '<nav aria-label="Project links"><ul>' + projects.map((project) =>
+    '<li><a href="/projects/' + escapeHtml(project.slug) + '">' + escapeHtml(project.title) + '</a></li>'
+  ).join('') + '</ul></nav>';
+  let html = setTitle(template, SITE_NAME + ' | Software Engineer');
+  html = setCanonical(html, SITE_ORIGIN + '/');
+  return addCrawlableSummary(html, profile.name, profile.headline + '. ' + profile.summary, links);
 }
 
 export function renderProjectHtml(template, project) {
@@ -91,6 +100,7 @@ export async function prerenderProjectPages(outputDirectory) {
   const root = resolve(outputDirectory);
   const template = await readFile(join(root, 'index.html'), 'utf8');
   const generated = [];
+  await writeFile(join(root, 'index.html'), renderHomeHtml(template), 'utf8');
   for (const project of projects) {
     const outputPath = join(root, 'projects', project.slug, 'index.html');
     await mkdir(dirname(outputPath), { recursive: true });
@@ -105,6 +115,6 @@ const invokedPath = process.argv[1] ? resolve(process.argv[1]) : '';
 if (invokedPath === fileURLToPath(import.meta.url)) {
   const outputDirectory = process.argv[2] || 'dist';
   const generated = await prerenderProjectPages(outputDirectory);
-  console.log('Generated crawlable HTML for ' + generated.length + ' project routes and sitemap.xml');
+  console.log('Generated crawlable homepage, ' + generated.length + ' project routes, and sitemap.xml');
   for (const path of generated) console.log('- ' + path);
 }

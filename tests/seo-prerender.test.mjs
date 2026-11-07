@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { projects } from '../src/data/portfolio.ts';
-import { prerenderProjectPages, renderSitemap, SITE_ORIGIN } from '../scripts/prerender.mjs';
+import { prerenderProjectPages, renderHomeHtml, renderSitemap, SITE_ORIGIN } from '../scripts/prerender.mjs';
 
 test('build generates crawlable project HTML with canonical-domain metadata', async () => {
   const temporaryDirectory = await mkdtemp(join(tmpdir(), 'onoja-seo-'));
@@ -28,6 +28,12 @@ test('build generates crawlable project HTML with canonical-domain metadata', as
     await writeFile(join(temporaryDirectory, 'index.html'), template);
     const generated = await prerenderProjectPages(temporaryDirectory);
     assert.equal(generated.length, projects.length);
+    const homepage = await readFile(join(temporaryDirectory, 'index.html'), 'utf8');
+    assert.ok(homepage.includes('<h1>Onoja Monday Ojonugba</h1>'));
+    assert.ok(homepage.includes('Software Engineer'));
+    assert.ok(homepage.includes('practical software solutions'));
+    assert.ok(homepage.includes('<link rel="canonical" href="' + SITE_ORIGIN + '/" />'));
+    for (const project of projects) assert.ok(homepage.includes('/projects/' + project.slug));
     for (const project of projects) {
       const html = await readFile(join(temporaryDirectory, 'projects', project.slug, 'index.html'), 'utf8');
       const canonicalUrl = SITE_ORIGIN + '/projects/' + project.slug;
@@ -49,6 +55,14 @@ test('build generates crawlable project HTML with canonical-domain metadata', as
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true });
   }
+});
+
+test('homepage prerender keeps crawlable identity and canonical URL', () => {
+  const template = '<html><head><title>Original</title><link rel="canonical" href="https://old.example/" /></head><body><div id="root"></div></body></html>';
+  const homepage = renderHomeHtml(template);
+  assert.ok(homepage.includes('<h1>Onoja Monday Ojonugba</h1>'));
+  assert.ok(homepage.includes('href="' + SITE_ORIGIN + '/"'));
+  for (const project of projects) assert.ok(homepage.includes('/projects/' + project.slug));
 });
 
 test('sitemap uses canonical origin and includes homepage plus every project route', () => {
