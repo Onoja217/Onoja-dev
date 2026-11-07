@@ -99,7 +99,7 @@ export function renderProjectHtml(template, project) {
     about: project.technologies,
   };
   const jsonLd = JSON.stringify(structuredData).replaceAll('<', '\\u003c');
-  html = html.replace('</head>', '  <script type="application/ld+json">' + jsonLd + '</script>\\n  </head>');
+  html = html.replace('</head>', '  <script type="application/ld+json">' + jsonLd + '</script>\n  </head>');
   return addCrawlableSummary(html, project.title, description);
 }
 
