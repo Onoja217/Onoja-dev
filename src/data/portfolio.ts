@@ -214,12 +214,12 @@ export const projects: Project[] = [
   {
     slug: 'fresh-culture-enterprises',
     title: 'Fresh Culture Enterprises',
-    tagline: 'Construction, procurement & property services',
+    tagline: 'Construction, procurement & business support services',
     description:
-      'A customer-facing business platform for construction and renovation, procurement and supplies, professional cleaning, facility management, and repairs. It brings service discovery, structured quote requests with supporting attachments, and protected staff content and enquiry management into one responsive experience.',
+      'A responsive business platform presenting construction and renovation, procurement and supplies, professional cleaning, facility management, and repairs and general maintenance. Customers can explore services and submit structured enquiries with supporting attachments, while authorized staff manage business content and incoming requests.',
     status: 'in-development',
     technologies: ['React 18', 'TypeScript', 'Vite', 'Tailwind CSS', 'Supabase Auth', 'PostgreSQL', 'Supabase Storage'],
-    website: 'https://freshcultureenterprises.pages.dev/',
+    website: 'https://freshcultureenterprises.com.ng/',
     repository: 'https://github.com/Onoja217/Fresh-Culture-Enterprises',
     repositoryPublic: false,
     cover: 'fresh-culture-enterprises',
@@ -241,7 +241,7 @@ export const projects: Project[] = [
         'Reviewing security, access controls, and production readiness as the platform evolves.',
       ],
       architecture:
-        'The current application uses React 18, TypeScript, Vite, Tailwind CSS, and React Router. Supabase provides authentication, PostgreSQL-backed data access, and storage for enquiry attachments. The application separates public customer workflows from protected staff administration, with database access governed by Supabase policies.',
+        'The application uses React 18, TypeScript, Vite, Tailwind CSS, and React Router. Supabase provides authentication, PostgreSQL-backed data access, and storage for enquiry attachments. Public customer workflows are separated from protected staff administration, with access governed by Supabase policies.',
       challenges:
         'The key engineering challenge is to keep quote requests simple for customers while protecting personal information, uploaded files, and staff-only operations. Public service content and private administration must remain clearly separated as the platform grows.',
       testing:
