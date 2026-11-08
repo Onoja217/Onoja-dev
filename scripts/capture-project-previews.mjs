@@ -14,7 +14,7 @@ const viewportProfiles = [
 ];
 const targets = [
   { slug: 'aije', name: 'AIJE', url: 'https://aije-development-roadmap.pages.dev/' },
-  { slug: 'school-management-platform', name: 'School Management Platform', url: 'https://stonez-school-management.onojamondayojonugba.workers.dev/' },
+  { slug: 'school-management-platform', name: 'School Management Platform', url: 'https://app.stonezdigital.com.ng/' },
   { slug: 'career-care-center', name: 'Career Care Center', url: 'https://careercarecenter.com.ng/' },
   { slug: 'stonez-digital-platform', name: 'Stonez Digital Platform', url: 'https://stonez-digital-platform.pages.dev/' },
   { slug: 'fresh-culture-enterprises', name: 'Fresh Culture Enterprises', url: 'https://freshcultureenterprises.pages.dev/' },
