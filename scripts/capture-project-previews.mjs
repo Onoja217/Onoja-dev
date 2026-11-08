@@ -20,6 +20,63 @@ const targets = [
   { slug: 'fresh-culture-enterprises', name: 'Fresh Culture Enterprises', url: 'https://freshcultureenterprises.pages.dev/' },
 ];
 
+const rendererMaxAttempts = 6;
+const rendererMinimumSpacingMs = 3_000;
+const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+let lastRendererRequestAt = 0;
+
+function retryDelayMs(response, attempt) {
+  const retryAfter = response?.headers.get('retry-after');
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1_000, 60_000);
+    const retryDate = Date.parse(retryAfter);
+    if (Number.isFinite(retryDate)) return Math.min(Math.max(0, retryDate - Date.now()), 60_000);
+  }
+  return Math.min(2_000 * (2 ** (attempt - 1)), 30_000);
+}
+
+async function renderSchoolPreview(token, rendererUrl, profileIndex) {
+  for (let attempt = 1; attempt <= rendererMaxAttempts; attempt += 1) {
+    const spacing = rendererMinimumSpacingMs - (Date.now() - lastRendererRequestAt);
+    if (spacing > 0) await sleep(spacing);
+
+    let response;
+    try {
+      lastRendererRequestAt = Date.now();
+      response = await fetch(`${rendererUrl}/render`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ profile: profileIndex }),
+        signal: AbortSignal.timeout(120_000),
+      });
+    } catch (error) {
+      if (attempt === rendererMaxAttempts) throw error;
+      const delay = retryDelayMs(null, attempt);
+      console.warn(`School preview renderer request failed (attempt ${attempt}/${rendererMaxAttempts}); retrying in ${delay}ms: ${error instanceof Error ? error.message : String(error)}`);
+      await sleep(delay);
+      continue;
+    }
+
+    if (response.ok) return response;
+
+    const detail = (await response.text()).slice(0, 500);
+    const retryable = response.status === 408 || response.status === 425 || response.status === 429 || response.status >= 500;
+    if (!retryable || attempt === rendererMaxAttempts) {
+      throw new Error(`Cloudflare Browser Run returned HTTP ${response.status}: ${detail}`);
+    }
+
+    const delay = retryDelayMs(response, attempt);
+    console.warn(`School preview renderer returned HTTP ${response.status} (attempt ${attempt}/${rendererMaxAttempts}); retrying in ${delay}ms. ${detail}`);
+    await sleep(delay);
+  }
+
+  throw new Error('Cloudflare Browser Run exhausted its retry attempts.');
+}
+
 await mkdir(outputDirectory, { recursive: true });
 
 // Remove old frames first so a failed capture cannot leave stale or empty files in the gallery.
@@ -49,19 +106,7 @@ try {
 
         for (let index = 0; index < viewportProfiles.length; index += 1) {
           const profile = viewportProfiles[index];
-          const response = await fetch(`${rendererUrl}/render`, {
-            method: 'POST',
-            headers: {
-              authorization: `Bearer ${token}`,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify({ profile: index }),
-          });
-
-          if (!response.ok) {
-            const detail = (await response.text()).slice(0, 500);
-            throw new Error(`Cloudflare Browser Run returned HTTP ${response.status}: ${detail}`);
-          }
+          const response = await renderSchoolPreview(token, rendererUrl, index);
 
           const contentType = response.headers.get('content-type') ?? '';
           const image = Buffer.from(await response.arrayBuffer());
