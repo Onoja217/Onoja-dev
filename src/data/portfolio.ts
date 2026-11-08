@@ -217,7 +217,7 @@ export const projects: Project[] = [
     tagline: 'Construction, procurement & business support services',
     description:
       'A responsive business platform presenting construction and renovation, procurement and supplies, professional cleaning, facility management, and repairs and general maintenance. Customers can explore services and submit structured enquiries with supporting attachments, while authorized staff manage business content and incoming requests.',
-    status: 'in-development',
+    status: 'live',
     technologies: ['React 18', 'TypeScript', 'Vite', 'Tailwind CSS', 'Supabase Auth', 'PostgreSQL', 'Supabase Storage'],
     website: 'https://freshcultureenterprises.com.ng/',
     repository: 'https://github.com/Onoja217/Fresh-Culture-Enterprises',
@@ -245,7 +245,7 @@ export const projects: Project[] = [
       challenges:
         'The key engineering challenge is to keep quote requests simple for customers while protecting personal information, uploaded files, and staff-only operations. Public service content and private administration must remain clearly separated as the platform grows.',
       testing:
-        'The project includes automated TypeScript and production-build checks. Release validation focuses on end-to-end quote submission and attachment handling, staff authorization, database access policies, responsive mobile behavior, and production configuration. The platform remains in development; the public website is not presented as proof that every planned operational workflow is complete.',
+        'The public website is live, and release validation has confirmed the core customer-enquiry workflow, protected staff review, and email notification delivery. Automated TypeScript and production-build checks support the release. Further business operations features and ongoing improvements remain outside the scope of this live release.',
     },
   },
 ];
