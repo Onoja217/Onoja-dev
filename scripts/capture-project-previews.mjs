@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { mkdir, open, rm, stat } from 'node:fs/promises';
+import { mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const outputDirectory = path.resolve('public/project-previews');
@@ -39,6 +39,60 @@ const skipped = [];
 
 try {
   for (const target of targets) {
+    if (target.slug === 'school-management-platform') {
+      try {
+        const token = process.env.PREVIEW_RENDERER_OIDC_TOKEN;
+        const rendererUrl = process.env.PREVIEW_RENDERER_URL;
+        if (!token || !rendererUrl) {
+          throw new Error('The authenticated Cloudflare Browser Run renderer is not configured.');
+        }
+
+        for (let index = 0; index < viewportProfiles.length; index += 1) {
+          const profile = viewportProfiles[index];
+          const response = await fetch(`${rendererUrl}/render`, {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${token}`,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ profile: index }),
+          });
+
+          if (!response.ok) {
+            const detail = (await response.text()).slice(0, 500);
+            throw new Error(`Cloudflare Browser Run returned HTTP ${response.status}: ${detail}`);
+          }
+
+          const contentType = response.headers.get('content-type') ?? '';
+          const image = Buffer.from(await response.arrayBuffer());
+          const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+          if (!contentType.includes('image/png') || image.length < 1024 || !image.subarray(0, 8).equals(pngSignature)) {
+            throw new Error('The authenticated renderer did not return a valid PNG screenshot.');
+          }
+
+          const fileName = index === 0
+            ? `${target.slug}.png`
+            : `${target.slug}-${String(index + 1).padStart(2, '0')}.png`;
+          const outputPath = path.join(outputDirectory, fileName);
+          await writeFile(outputPath, image);
+
+          captured.push({
+            name: target.name,
+            frame: index + 1,
+            viewport: profile.label,
+            title: 'Cloudflare Browser Run',
+            outputPath,
+          });
+          console.log(`Captured ${target.name} screen ${index + 1}/${frameCount} (${profile.label}) via authenticated Cloudflare Browser Run.`);
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        skipped.push({ name: target.name, url: target.url, message });
+        console.warn(`Skipped ${target.name}: ${message}`);
+      }
+      continue;
+    }
+
     const page = await browser.newPage({
       viewport: { width: 1440, height: 1000 },
       deviceScaleFactor: 1,
