@@ -53,7 +53,18 @@ try {
       });
 
       if (!response || response.status() >= 400) {
-        throw new Error(`HTTP response ${response?.status() ?? 'unavailable'}`);
+        const status = response?.status() ?? 'unavailable';
+        const headers = response ? await response.allHeaders() : {};
+        const body = response ? (await response.text().catch(() => '')).replace(/\\s+/g, ' ').slice(0, 500) : '';
+        console.error(`HTTP diagnostic for ${target.name}: ${JSON.stringify({
+          status,
+          server: headers.server ?? null,
+          cfRay: headers['cf-ray'] ?? null,
+          cfMitigated: headers['cf-mitigated'] ?? null,
+          contentType: headers['content-type'] ?? null,
+          body,
+        })}`);
+        throw new Error(`HTTP response ${status}`);
       }
 
       await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {});
