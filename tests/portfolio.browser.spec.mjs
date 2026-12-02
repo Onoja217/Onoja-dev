@@ -13,6 +13,16 @@ test('homepage renders the portfolio identity and homepage metadata', async ({ p
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', /\/$/);
 });
 
+test('resume presents verified professional experience and education without invented dates', async ({ page }) => {
+  await page.goto('/');
+  const resume = page.locator('#resume');
+  await expect(resume.getByRole('heading', { name: 'Experience & education' })).toBeVisible();
+  await expect(resume.getByRole('heading', { name: 'Founder & Software Developer' })).toBeVisible();
+  await expect(resume.getByText('Stonez Digital', { exact: true })).toBeVisible();
+  await expect(resume.getByRole('heading', { name: 'National Certificate in Education (NCE)' })).toBeVisible();
+  await expect(resume.getByText('Institution and completion date: to be confirmed.')).toBeVisible();
+});
+
 test('AI credential fallback label is consistent in certifications and resume sections', async ({ page }) => {
   await page.goto('/');
   const officialDetails = 'View official credential details';
