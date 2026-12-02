@@ -72,7 +72,7 @@ Deno.serve(async (request: Request) => {
   if (!origin || !allowedOrigins.has(origin)) {
     return respond(403, { error: 'Origin not allowed' }, origin);
   }
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
+  if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
     return respond(415, { error: 'Content-Type must be application/json' }, origin);
   }
 
@@ -155,7 +155,7 @@ Deno.serve(async (request: Request) => {
     return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
   }
 
-  const { data: allowed, error: rateLimitError } = await db.rpc('check_contact_rate_limit', {
+  const { data: allowed, error: rateLimitError } = await db.rpc('check_portfolio_contact_rate_limit', {
     p_key_hash: rateLimitKey,
     p_window_seconds: 900,
     p_max_requests: 3,
