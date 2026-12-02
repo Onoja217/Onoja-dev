@@ -62,9 +62,9 @@ export function Contact() {
         script.async = true;
         script.defer = true;
         script.dataset.portfolioTurnstile = 'true';
-        document.head.appendChild(script);
       }
-      script.addEventListener('load', renderWidget);
+      script.addEventListener('load', renderWidget, { once: true });
+      if (!document.head.contains(script)) document.head.appendChild(script);
     }
 
     return () => {
