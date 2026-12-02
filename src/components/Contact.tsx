@@ -72,7 +72,6 @@ export function Contact() {
       script?.removeEventListener('load', renderWidget);
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
       turnstileWidgetId.current = null;
-      setTurnstileToken('');
     };
   }, []);
 
