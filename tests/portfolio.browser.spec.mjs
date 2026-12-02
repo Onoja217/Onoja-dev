@@ -4,13 +4,25 @@ test('homepage renders the portfolio identity and homepage metadata', async ({ p
   await page.goto('/');
   await expect(page.getByText('Onoja Monday Ojonugba', { exact: false }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Explore my work/i })).toBeVisible();
+  await expect(page.getByRole('link', { name: /View projects/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practical work. Thoughtful engineering.' })).toBeVisible();
+  await expect(page.getByText('Backend systems & APIs', { exact: true })).toBeVisible();
   await expect(page).toHaveTitle('Onoja Monday Ojonugba | Software Engineer');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     'content',
     /software engineering projects, Go, TypeScript, Python/i,
   );
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', /\/$/);
+});
+
+test('resume presents verified professional experience and education without invented dates', async ({ page }) => {
+  await page.goto('/');
+  const resume = page.locator('#resume');
+  await expect(resume.getByRole('heading', { name: 'Experience & education' })).toBeVisible();
+  await expect(resume.getByRole('heading', { name: 'Founder & Software Developer' })).toBeVisible();
+  await expect(resume.getByText('Stonez Digital', { exact: true })).toBeVisible();
+  await expect(resume.getByRole('heading', { name: 'National Certificate in Education (NCE)' })).toBeVisible();
+  await expect(resume.getByText('Institution and completion date: to be confirmed.')).toBeVisible();
 });
 
 test('AI credential fallback label is consistent in certifications and resume sections', async ({ page }) => {
