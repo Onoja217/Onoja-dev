@@ -37,7 +37,7 @@ Set these in your local `.env.local` file and in the deployment provider's envir
 - `VITE_SUPABASE_ANON_KEY`: Optional override for the public publishable/anon key.
 - `VITE_TURNSTILE_SITE_KEY`: Public Cloudflare Turnstile site key. The secure contact form remains unavailable until this is configured.
 
-Never use a Supabase service-role key in this frontend project. Configure these Supabase Edge Function secrets separately (never commit their values): `TURNSTILE_SECRET_KEY`, `PORTFOLIO_CONTACT_RATE_LIMIT_SALT` (at least 32 random characters), and the existing `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY`. Optionally set `TURNSTILE_ALLOWED_HOSTNAMES` to a comma-separated list of approved hostnames; the default is `onoja.is-a.dev`. The Edge Function verifies Turnstile tokens server-side and uses the existing atomic `check_contact_rate_limit` RPC with a portfolio-specific hashed namespace.
+Never use a Supabase service-role key in this frontend project. Configure these Supabase Edge Function secrets separately (never commit their values): `TURNSTILE_SECRET_KEY`, `PORTFOLIO_CONTACT_RATE_LIMIT_SALT` (at least 32 random characters), and the existing `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY`. Optionally set `TURNSTILE_ALLOWED_HOSTNAMES` to a comma-separated list of approved hostnames; the default is `onoja.is-a.dev`. The Edge Function verifies Turnstile tokens server-side and expects the atomic `check_contact_rate_limit` RPC to be present in the shared Supabase project; its availability and grants must be verified in the disposable database test before rollout. The portfolio uses a separate hashed namespace.
 
 ## Quality checks
 
