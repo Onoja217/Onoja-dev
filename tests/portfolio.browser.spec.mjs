@@ -38,6 +38,22 @@ test('direct project URL renders the AIJE case study and project metadata', asyn
   );
 });
 
+test('school management and Fresh Culture case studies show architecture and evidence', async ({ page }) => {
+  await page.goto('/projects/school-management-platform');
+  await expect(page.getByRole('heading', { name: 'System architecture flow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Technical decisions' })).toBeVisible();
+  await expect(page.getByText('Next.js 16 / React 19 web frontend on Cloudflare Workers', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Derive school context from the authenticated user/)).toBeVisible();
+  await expect(page.getByText(/tenant-isolation checks across student, academic, finance/)).toBeVisible();
+
+  await page.goto('/projects/fresh-culture-enterprises');
+  await expect(page.getByRole('heading', { name: 'System architecture flow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Technical decisions' })).toBeVisible();
+  await expect(page.getByText('Same-origin Cloudflare Pages Function for public enquiry submissions', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Verify Turnstile server-side/)).toBeVisible();
+  await expect(page.getByText(/oversized streamed bodies/)).toBeVisible();
+});
+
 test('unknown project slug shows the not-found page and metadata', async ({ page }) => {
   await page.goto('/projects/this-project-does-not-exist');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
