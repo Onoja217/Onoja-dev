@@ -62,6 +62,12 @@ BEGIN
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.portfolio_contact_rate_limits'::regclass) THEN
     RAISE EXCEPTION 'portfolio_contact_rate_limits must have RLS enabled';
   END IF;
+  IF has_table_privilege('anon', 'public.portfolio_contact_rate_limits', 'SELECT,INSERT,UPDATE,DELETE') THEN
+    RAISE EXCEPTION 'anon unexpectedly has access to portfolio_contact_rate_limits';
+  END IF;
+  IF has_table_privilege('authenticated', 'public.portfolio_contact_rate_limits', 'SELECT,INSERT,UPDATE,DELETE') THEN
+    RAISE EXCEPTION 'authenticated unexpectedly has access to portfolio_contact_rate_limits';
+  END IF;
 END
 $assertions$;
 SQL
