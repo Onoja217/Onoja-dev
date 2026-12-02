@@ -30,7 +30,7 @@ test('bounded JSON reader rejects an oversized body even without Content-Length'
     body: stream,
     // Node requires duplex for streamed request bodies.
     duplex: 'half',
-  } as RequestInit);
+  });
   const result = await readBoundedJsonObject(request, 80);
   assert.equal(result.ok, false);
   if (!result.ok) assert.equal(result.status, 413);
