@@ -2,6 +2,8 @@
 -- server-role-only, atomic rate limiter. This migration contains no data changes.
 BEGIN;
 
+GRANT USAGE ON SCHEMA public TO service_role;
+
 -- The public form must call portfolio-contact-notification; browser clients
 -- must not be able to bypass Turnstile, validation, or rate limiting.
 REVOKE INSERT ON TABLE public.contact_messages FROM PUBLIC, anon, authenticated;
