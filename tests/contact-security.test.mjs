@@ -60,7 +60,7 @@ test('bounded JSON reader rejects malformed JSON and non-object JSON', async () 
 });
 
 test('Turnstile verification requires success, expected hostname, and expected action', async () => {
-  const validFetcher: typeof fetch = async () => new Response(JSON.stringify({
+  const validFetcher = async () => new Response(JSON.stringify({
     success: true, hostname: 'onoja.is-a.dev', action: 'portfolio_contact',
   }), { status: 200 });
   const wrongHostFetcher: typeof fetch = async () => new Response(JSON.stringify({
