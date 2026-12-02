@@ -120,7 +120,7 @@ export const projects: Project[] = [
     description:
       'A school management application designed to support educational administration, user roles, student enrollment, attendance, assessments, academic results, and related school workflows.',
     status: 'pilot-validation',
-    technologies: ['Go', 'Gin', 'GORM', 'PostgreSQL / Supabase', 'Next.js', 'React', 'TypeScript', 'Cloudflare Pages & Render'],
+    technologies: ['Go 1.25', 'Gin', 'GORM', 'PostgreSQL', 'Next.js 16', 'React 19', 'TypeScript', 'Cloudflare Workers', 'Render'],
     repository: 'https://github.com/Stonez-Digital/user-management-app',
     cover: 'school-management',
     caseStudy: {
@@ -139,7 +139,26 @@ export const projects: Project[] = [
         'Testing functionality and preparing the platform for pilot validation.',
       ],
       architecture:
-        'A Next.js/React frontend communicates with a Go/Gin API. The backend uses GORM with PostgreSQL/Supabase persistence, and the application is organized as a multi-tenant school-management foundation with school-scoped roles and records. The frontend is deployed on Cloudflare and the API on Render.',
+        'A Next.js 16 / React 19 frontend on Cloudflare Workers communicates over HTTPS with a Go 1.25 / Gin API on Render. The API applies JWT authentication, school-context middleware and role/permission checks, then routes work through controller, service and repository layers. GORM and versioned migrations manage PostgreSQL persistence; SQLite is also used for local/test workflows.',
+      architectureSteps: [
+        'Next.js 16 / React 19 web frontend on Cloudflare Workers',
+        'HTTPS requests to the Go 1.25 / Gin API hosted on Render',
+        'JWT authentication, authenticated school context, and role/permission middleware',
+        'Controller → service → repository application layers using GORM',
+        'PostgreSQL persistence with versioned migrations and tenant-aware relationships',
+      ],
+      technicalDecisions: [
+        'Keep database access behind the Go API; the browser does not connect directly to PostgreSQL.',
+        'Derive school context from the authenticated user rather than treating a client-supplied school ID as authority.',
+        'Separate HTTP controllers, business services, and repositories to keep request handling, business rules, and persistence distinct.',
+        'Use ordered, additive schema migrations and keep SQLite available for local and test workflows.',
+      ],
+      qualityEvidence: [
+        'Repository documentation describes tenant-isolation checks across student, academic, finance, guardian, and portal workflows.',
+        'Documented integrity controls cover role/profile consistency, guardian relationship lifecycle, and financial operations.',
+        'The documented CI and QA workflow includes Go tests, backend checks, frontend checks, security checks, and production-oriented QA.',
+        'The project is in production hardening and pilot-readiness; this case study does not claim a completed school-wide rollout.',
+      ],
       challenges:
         'Maintaining correct school-level data boundaries across student, academic, finance, guardian, and portal workflows while keeping each role limited to the actions it should perform. The platform remains in pilot-readiness validation rather than being presented as a completed school rollout.',
       testing:
@@ -244,7 +263,25 @@ export const projects: Project[] = [
         'Reviewing security, access controls, and production readiness as the platform evolves.',
       ],
       architecture:
-        'The application uses React 18, TypeScript, Vite, Tailwind CSS, and React Router. Supabase provides authentication, PostgreSQL-backed data access, and storage for enquiry attachments. Public customer workflows are separated from protected staff administration, with access governed by Supabase policies.',
+        'A React 18 / TypeScript / Vite frontend serves public service, quote and contact pages alongside a protected staff dashboard. Public enquiries pass through a same-origin Cloudflare Pages Function that validates origin, Turnstile, request size and rate limits before using server-side Supabase access. Supabase provides authentication, PostgreSQL data and Storage; a protected Supabase Edge Function validates staff authorization and sends proposal PDFs through Resend.',
+      architectureSteps: [
+        'React 18 / TypeScript / Vite frontend for public pages and staff dashboard',
+        'Same-origin Cloudflare Pages Function for public enquiry submissions',
+        'Origin checks, Turnstile verification, bounded request parsing, and rate limiting',
+        'Supabase Auth, PostgreSQL data, and Storage for enquiry attachments and proposal PDFs',
+        'Admin-authorized Supabase Edge Function sends proposal email and PDF through Resend',
+      ],
+      technicalDecisions: [
+        'Route public enquiries through a same-origin server function instead of exposing privileged database credentials in the browser.',
+        'Verify Turnstile server-side and enforce request-size and rate-limit controls at the public endpoint.',
+        'Use Supabase Auth for staff sessions and verify membership in the admin_users table before sending client proposals.',
+        'Store proposal documents in Supabase Storage and validate PDF type and size before attaching them to email.',
+      ],
+      qualityEvidence: [
+        'Automated enquiry tests cover origin restrictions, preview-host fail-closed behavior, oversized streamed bodies, missing secrets, honeypot handling, malformed fields, Turnstile, rate limiting, and attachment validation.',
+        'The proposal Edge Function validates the authenticated user and admin membership, checks proposal fields, escapes HTML, and retrieves the PDF from Storage.',
+        'The website is live; repository scripts provide TypeScript/build checks and focused security tests.',
+      ],
       challenges:
         'The key engineering challenge is to keep quote requests simple for customers while protecting personal information, uploaded files, and staff-only operations. Public service content and private administration must remain clearly separated as the platform grows.',
       testing:
