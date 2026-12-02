@@ -70,6 +70,9 @@ export type Project = {
     objectives: string[];
     role: string[];
     architecture: string;
+    architectureSteps?: string[];
+    technicalDecisions?: string[];
+    qualityEvidence?: string[];
     challenges: string;
     testing: string;
   };
