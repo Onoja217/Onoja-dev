@@ -162,7 +162,7 @@ export function Resume() {
                     National Certificate in Education (NCE)
                   </h4>
                   <p className="mt-1 text-sm leading-6 text-navy-500 dark:text-navy-400">
-                    Institution and completion date are not displayed.
+                    Institution and completion date: to be confirmed.
                   </p>
                 </article>
               </div>
