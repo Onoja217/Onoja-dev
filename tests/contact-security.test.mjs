@@ -63,13 +63,13 @@ test('Turnstile verification requires success, expected hostname, and expected a
   const validFetcher = async () => new Response(JSON.stringify({
     success: true, hostname: 'onoja.is-a.dev', action: 'portfolio_contact',
   }), { status: 200 });
-  const wrongHostFetcher: typeof fetch = async () => new Response(JSON.stringify({
+  const wrongHostFetcher = async () => new Response(JSON.stringify({
     success: true, hostname: 'attacker.example', action: 'portfolio_contact',
   }), { status: 200 });
-  const wrongActionFetcher: typeof fetch = async () => new Response(JSON.stringify({
+  const wrongActionFetcher = async () => new Response(JSON.stringify({
     success: true, hostname: 'onoja.is-a.dev', action: 'login',
   }), { status: 200 });
-  const providerErrorFetcher: typeof fetch = async () => new Response('unavailable', { status: 503 });
+  const providerErrorFetcher = async () => new Response('unavailable', { status: 503 });
 
   assert.equal(await verifyPortfolioTurnstile('token', 'secret', 'onoja.is-a.dev', 'portfolio_contact', validFetcher), true);
   assert.equal(await verifyPortfolioTurnstile('token', 'secret', 'onoja.is-a.dev', 'portfolio_contact', wrongHostFetcher), false);
