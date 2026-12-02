@@ -4,7 +4,7 @@ test('homepage renders the portfolio identity and homepage metadata', async ({ p
   await page.goto('/');
   await expect(page.getByText('Onoja Monday Ojonugba', { exact: false }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Explore my work/i })).toBeVisible();
+  await expect(page.getByRole('link', { name: /View projects/i })).toBeVisible();
   await expect(page).toHaveTitle('Onoja Monday Ojonugba | Software Engineer');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     'content',
