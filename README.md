@@ -27,7 +27,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-The public portfolio uses the Stonez Digital Supabase project for its contact form by default. The public URL and publishable key are safe for browser use; environment variables can override them for local or alternate deployments. The `contact_messages` table accepts public inserts only and does not expose submitted messages to anonymous or authenticated clients.
+The public portfolio uses the Stonez Digital Supabase project for its contact form by default. The public URL and publishable key are safe for browser use; environment variables can override them for local or alternate deployments. Contact submissions are sent through the `portfolio-contact-notification` Edge Function. The intended security boundary is server-only insertion into `contact_messages`; direct public table inserts are being removed in a separate, tested database migration.
 
 ## Environment variables
 
@@ -35,8 +35,9 @@ Set these in your local `.env.local` file and in the deployment provider's envir
 
 - `VITE_SUPABASE_URL`: Optional override for the Supabase project URL (defaults to the configured Stonez Digital project).
 - `VITE_SUPABASE_ANON_KEY`: Optional override for the public publishable/anon key.
+- `VITE_TURNSTILE_SITE_KEY`: Public Cloudflare Turnstile site key. The secure contact form remains unavailable until this is configured.
 
-Never use a Supabase service-role key in this frontend project. Ensure the `contact_messages` table has appropriate Row Level Security policies and server-side validation before accepting public submissions.
+Never use a Supabase service-role key in this frontend project. Configure these Supabase Edge Function secrets separately (never commit their values): `TURNSTILE_SECRET_KEY`, `PORTFOLIO_CONTACT_RATE_LIMIT_SALT` (at least 32 random characters), and the existing `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY`. Optionally set `TURNSTILE_ALLOWED_HOSTNAMES` to a comma-separated list of approved hostnames; the default is `onoja.is-a.dev`. The Edge Function verifies Turnstile tokens server-side and uses the existing atomic `check_contact_rate_limit` RPC with a portfolio-specific hashed namespace.
 
 ## Quality checks
 
