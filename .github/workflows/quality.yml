@@ -76,12 +76,15 @@ jobs:
             }, null, 2));
           '
 
+      - name: Apply non-breaking dependency security fixes
+        run: npm audit fix
+
       - name: Upload dependency vulnerability report
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: npm-dependency-audit
-          path: |\n            npm-audit.json\n            npm-audit-fix-plan.json
+          path: |\n            npm-audit.json\n            npm-audit-fix-plan.json\n            package-lock.json
           if-no-files-found: ignore
           retention-days: 7
 
