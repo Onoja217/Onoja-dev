@@ -44,7 +44,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Enforce dependency vulnerability threshold
+        run: npm audit --audit-level=high
+
       - name: Dependency vulnerability report
+        if: ${{ always() }}
         run: |
           npm audit --json > npm-audit.json || true
           node --input-type=module -e '
