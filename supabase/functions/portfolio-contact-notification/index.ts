@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import {
+  portfolioGlobalRateLimitKey,
   portfolioRateLimitKey,
   readBoundedJsonObject,
   verifyPortfolioTurnstile,
@@ -133,6 +134,36 @@ Deno.serve(async (request: Request) => {
     return respond(403, { error: 'Contact verification is not configured for this hostname.' }, origin);
   }
 
+  const db = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  // This aggregate cap runs before Siteverify, so rotating email addresses or
+  // invalid tokens cannot create unbounded verification traffic. No client IP
+  // header is trusted until the hosted ingress contract is independently proven.
+  let globalRateLimitKey: string;
+  try {
+    globalRateLimitKey = await portfolioGlobalRateLimitKey(rateLimitSalt);
+  } catch {
+    console.error('Contact global rate-limit key could not be created');
+    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+  }
+  const { data: globallyAllowed, error: globalRateLimitError } = await db.rpc(
+    'check_portfolio_contact_rate_limit',
+    {
+      p_key_hash: globalRateLimitKey,
+      p_window_seconds: 900,
+      p_max_requests: 60,
+    },
+  );
+  if (globalRateLimitError) {
+    console.error('Contact global rate-limit check failed', { code: globalRateLimitError.code });
+    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+  }
+  if (globallyAllowed !== true) {
+    return respond(429, { error: 'The contact service is temporarily busy. Please try again later.' }, origin);
+  }
+
   const challengeValid = await verifyPortfolioTurnstile(
     turnstileToken,
     turnstileSecret,
@@ -143,9 +174,7 @@ Deno.serve(async (request: Request) => {
     return respond(403, { error: 'Bot verification failed. Please complete the challenge again.' }, origin);
   }
 
-  const db = createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+
 
   let rateLimitKey: string;
   try {
