@@ -60,10 +60,6 @@ BEGIN
     RAISE EXCEPTION 'Invalid rate-limit maximum' USING ERRCODE = '22023';
   END IF;
 
-  -- Bound retention of hashed identifiers to 24 hours.
-  DELETE FROM public.portfolio_contact_rate_limits
-  WHERE updated_at < v_now - interval '24 hours';
-
   INSERT INTO public.portfolio_contact_rate_limits AS current_limit (
     key_hash,
     window_started_at,
@@ -91,6 +87,31 @@ BEGIN
   RETURN v_allowed;
 END;
 $function$;
+
+
+-- Cleanup is deliberately separate from the hot submission path. Schedule this
+-- service-role-only function (for example with Supabase Cron) at a bounded
+-- cadence; the 24-hour retention window applies to hashed identifiers only.
+CREATE OR REPLACE FUNCTION public.cleanup_portfolio_contact_rate_limits()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = pg_catalog, public
+AS $cleanup$
+DECLARE
+  v_deleted integer;
+BEGIN
+  DELETE FROM public.portfolio_contact_rate_limits
+  WHERE updated_at < pg_catalog.clock_timestamp() - interval '24 hours';
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  RETURN v_deleted;
+END;
+$cleanup$;
+
+REVOKE ALL ON FUNCTION public.cleanup_portfolio_contact_rate_limits()
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cleanup_portfolio_contact_rate_limits()
+  TO service_role;
 
 -- PostgreSQL grants EXECUTE on new functions to PUBLIC by default. Revoke it
 -- explicitly, then grant only the server-side Supabase service role.
