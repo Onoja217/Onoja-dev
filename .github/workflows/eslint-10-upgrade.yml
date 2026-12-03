@@ -1,5 +1,8 @@
 name: ESLint 10 Toolchain Upgrade
 
+# The verification job runs project scripts with read-only permissions; only the
+# artifact-validation job receives write permission to commit the lockfile.
+
 on:
   push:
     branches: [chore/eslint-10-supported-toolchain]
