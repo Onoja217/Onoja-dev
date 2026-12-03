@@ -3,7 +3,7 @@ name: Portfolio Quality Checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, security/portfolio-contact-p0-implementation]
 
 permissions:
   contents: read
