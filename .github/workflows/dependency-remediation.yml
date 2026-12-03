@@ -21,8 +21,9 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Apply non-forced advisory fixes to the candidate dependency tree
+      - name: Refresh compatible dependency versions and apply advisory fixes
         run: |
+          npm update --package-lock-only
           npm audit fix
           git diff --exit-code -- package.json
 
