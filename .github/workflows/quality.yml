@@ -50,34 +50,19 @@ jobs:
           node --input-type=module -e '
             import fs from "node:fs";
             const report = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
-            const entries = Object.entries(report.vulnerabilities ?? {}).map(([name, item]) => ({
-              name,
-              severity: item.severity,
-              direct: item.isDirect,
-              range: item.range,
-              fixAvailable: item.fixAvailable,
-              via: item.via.map(v => typeof v === "string" ? v : { title: v.title, url: v.url, range: v.range })
-            }));
-            console.log(JSON.stringify({ metadata: report.metadata?.vulnerabilities, vulnerabilities: entries }, null, 2));
+            const counts = report.metadata?.vulnerabilities ?? {};
+            console.log("Dependency audit:", JSON.stringify(counts));
+            for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+              console.log(`${item.severity}: ${name} (direct=${item.isDirect}, range=${item.range}, fixAvailable=${JSON.stringify(item.fixAvailable)})`);
+            }
           '
-
-      - name: Preview dependency remediation
-        run: |
-          npm audit fix --dry-run --json > npm-audit-fix-plan.json 2>&1 || true
-          echo "Dry-run plan captured in npm-audit-fix-plan.json"
-          
-      - name: Apply non-breaking dependency security fixes
-        run: npm audit fix
 
       - name: Upload dependency vulnerability report
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: npm-dependency-audit
-          path: |
-            npm-audit.json
-            npm-audit-fix-plan.json
-            package-lock.json
+          path: npm-audit.json
           if-no-files-found: ignore
           retention-days: 7
 
