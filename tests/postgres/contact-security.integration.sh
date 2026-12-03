@@ -59,6 +59,13 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'public.check_portfolio_contact_rate_limit(text,integer,integer)', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot execute the rate-limit function';
   END IF;
+  IF has_function_privilege('anon', 'public.cleanup_portfolio_contact_rate_limits()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.cleanup_portfolio_contact_rate_limits()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'public roles unexpectedly can execute rate-limit cleanup';
+  END IF;
+  IF NOT has_function_privilege('service_role', 'public.cleanup_portfolio_contact_rate_limits()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role cannot execute rate-limit cleanup';
+  END IF;
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.portfolio_contact_rate_limits'::regclass) THEN
     RAISE EXCEPTION 'portfolio_contact_rate_limits must have RLS enabled';
   END IF;
@@ -95,6 +102,23 @@ if "${psql_base[@]}" -c "SET ROLE anon; SELECT public.check_portfolio_contact_ra
   exit 1
 fi
 
+# Global bucket semantics: one fixed bucket caps aggregate requests independent of email.
+global_first=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit(repeat('d',64), 900, 2);")
+global_second=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit(repeat('d',64), 900, 2);")
+global_third=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit(repeat('d',64), 900, 2);")
+[[ "$global_first" == "t" && "$global_second" == "t" && "$global_third" == "f" ]] || {
+  echo "ERROR: global bucket did not enforce its aggregate cap" >&2
+  exit 1
+}
+
+# Expired rows are removed only by the separate maintenance function.
+"${psql_base[@]}" -c "SET ROLE service_role; INSERT INTO public.portfolio_contact_rate_limits(key_hash,window_started_at,request_count,updated_at) VALUES (repeat('e',64), now()-interval '25 hours', 1, now()-interval '25 hours');"
+deleted=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.cleanup_portfolio_contact_rate_limits();")
+[[ "$deleted" -ge 1 ]] || {
+  echo "ERROR: scheduled cleanup function did not remove expired rows (deleted=$deleted)" >&2
+  exit 1
+}
+
 # Window boundary and reset behavior.
 first=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit(repeat('b',64), 1, 1);")
 second=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit(repeat('b',64), 1, 1);")
@@ -125,4 +149,4 @@ if [[ "$line_count" != "12" || "$allowed_count" != "3" || "$denied_count" != "9"
   exit 1
 fi
 
-echo "PASS: contact write boundary, server-only RPC, rate-limit reset, and 12-way concurrency"
+echo "PASS: contact write boundary, server-only RPC, global cap, scheduled cleanup, rate-limit reset, and 12-way concurrency"
