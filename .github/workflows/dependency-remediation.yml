@@ -1,8 +1,6 @@
 name: Dependency Lockfile Remediation
 
 on:
-  push:
-    branches: [security/dependency-lock-remediation]
   pull_request:
     branches: [security/portfolio-contact-p0-implementation]
 
@@ -23,8 +21,10 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Generate patched lockfile without force upgrades
-        run: npm audit fix --package-lock-only
+      - name: Apply non-forced advisory fixes to the candidate dependency tree
+        run: |
+          npm audit fix
+          git diff --exit-code -- package.json
 
       - name: Reinstall exactly from the candidate lockfile
         run: npm ci
@@ -39,11 +39,13 @@ jobs:
           npm test
           npm run build
 
-      - name: Upload candidate lockfile for reviewed commit
+      - name: Upload candidate manifest and lockfile for reviewed commit
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: dependency-remediation-lockfile
-          path: package-lock.json
+          path: |
+            package.json
+            package-lock.json
           if-no-files-found: error
           retention-days: 3
