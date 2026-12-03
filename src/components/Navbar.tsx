@@ -14,10 +14,16 @@ const navLinks = [
 ];
 
 export function Navbar() {
+  const location = useLocation();
+  const routeKey = `${location.pathname}${location.search}${location.hash}`;
+
+  return <NavbarContent key={routeKey} />;
+}
+
+function NavbarContent() {
   const { theme, toggle } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  const location = useLocation();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -25,10 +31,6 @@ export function Navbar() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [location]);
 
   return (
     <header
@@ -69,7 +71,7 @@ export function Navbar() {
             {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </button>
           <button
-            onClick={() => setOpen((o) => !o)}
+            onClick={() => setOpen((current) => !current)}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-navy-600 transition-colors hover:bg-navy-100 dark:text-navy-300 dark:hover:bg-navy-800 md:hidden"
             aria-label="Toggle menu"
             aria-expanded={open}
@@ -79,7 +81,6 @@ export function Navbar() {
         </div>
       </nav>
 
-      {/* Mobile menu */}
       <div
         className={`overflow-hidden border-t border-navy-200/70 bg-navy-50/95 backdrop-blur-md transition-[max-height] duration-300 ease-out dark:border-navy-800/80 dark:bg-navy-950/95 md:hidden ${
           open ? 'max-h-96' : 'max-h-0'
