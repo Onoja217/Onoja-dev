@@ -15,7 +15,7 @@ const navLinks = [
 
 export function Navbar() {
   const location = useLocation();
-  const routeKey = `${location.pathname}${location.search}${location.hash}`;
+  const routeKey = `${location.pathname}${location.hash}`;
 
   return <NavbarContent key={routeKey} />;
 }
