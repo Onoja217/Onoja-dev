@@ -1,8 +1,10 @@
 name: ESLint 10 Toolchain Upgrade
 
 on:
+  push:
+    branches: [chore/eslint-10-supported-toolchain]
   pull_request:
-    branches: [security/dependency-lock-remediation]
+    branches: [security/dependency-remediation]
 
 permissions:
   contents: read
@@ -12,10 +14,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Check out the PR branch
+      - name: Check out the branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 0
 
       - name: Set up supported Node.js
@@ -50,16 +52,16 @@ jobs:
 
   commit:
     needs: verify
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       actions: read
     steps:
-      - name: Check out the PR branch
+      - name: Check out the branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 0
 
       - name: Download verified lockfile
@@ -74,9 +76,9 @@ jobs:
           npm ci --ignore-scripts
           npm audit --audit-level=low
 
-      - name: Commit lockfile to the PR branch
+      - name: Commit lockfile to the branch
         env:
-          BRANCH_NAME: ${{ github.event.pull_request.head.ref }}
+          BRANCH_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
