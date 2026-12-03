@@ -91,14 +91,32 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Install pinned Playwright test runner
-        run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - name: Install and audit pinned Playwright in an isolated temporary project
+        env:
+          PLAYWRIGHT_TEMP: ${{ runner.temp }}/portfolio-playwright
+        run: |
+          mkdir -p "$PLAYWRIGHT_TEMP"
+          cd "$PLAYWRIGHT_TEMP"
+          npm init -y
+          npm install --save-exact @playwright/test@1.56.1
+          npm audit --audit-level=high
+
+          # Make the isolated packages resolvable by the repository's ESM tests
+          # without changing the committed package manifest or lockfile.
+          mkdir -p "$GITHUB_WORKSPACE/node_modules/@playwright"
+          ln -s "$PLAYWRIGHT_TEMP/node_modules/@playwright/test" "$GITHUB_WORKSPACE/node_modules/@playwright/test"
+          ln -s "$PLAYWRIGHT_TEMP/node_modules/playwright" "$GITHUB_WORKSPACE/node_modules/playwright"
+          ln -s "$PLAYWRIGHT_TEMP/node_modules/playwright-core" "$GITHUB_WORKSPACE/node_modules/playwright-core"
 
       - name: Install Chromium for browser tests
-        run: npx playwright install --with-deps chromium
+        env:
+          PLAYWRIGHT_TEMP: ${{ runner.temp }}/portfolio-playwright
+        run: "$PLAYWRIGHT_TEMP/node_modules/.bin/playwright install --with-deps chromium"
 
       - name: Run browser regression tests
-        run: npx playwright test
+        env:
+          PLAYWRIGHT_TEMP: ${{ runner.temp }}/portfolio-playwright
+        run: "$PLAYWRIGHT_TEMP/node_modules/.bin/playwright test"
 
       - name: Upload browser test and visual audit artifacts
         if: ${{ always() }}
