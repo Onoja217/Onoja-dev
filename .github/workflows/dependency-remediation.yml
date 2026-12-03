@@ -1,0 +1,47 @@
+name: Dependency Lockfile Remediation
+
+on:
+  push:
+    branches: [security/dependency-lock-remediation]
+
+permissions:
+  contents: read
+
+jobs:
+  remediate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out isolated remediation branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Generate patched lockfile without force upgrades
+        run: npm audit fix --package-lock-only
+
+      - name: Reinstall exactly from the candidate lockfile
+        run: npm ci
+
+      - name: Require a clean dependency audit
+        run: npm audit --audit-level=low
+
+      - name: Run project checks against the candidate dependency tree
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Upload candidate lockfile for reviewed commit
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-remediation-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
