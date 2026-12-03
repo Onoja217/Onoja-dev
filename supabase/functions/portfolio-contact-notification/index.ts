@@ -174,8 +174,6 @@ Deno.serve(async (request: Request) => {
     return respond(403, { error: 'Bot verification failed. Please complete the challenge again.' }, origin);
   }
 
-
-
   let rateLimitKey: string;
   try {
     rateLimitKey = await portfolioRateLimitKey(rateLimitSalt, email);
