@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  portfolioGlobalRateLimitKey,
   portfolioRateLimitKey,
   readBoundedJsonObject,
   verifyPortfolioTurnstile,
@@ -86,4 +87,20 @@ test('rate-limit keys are namespaced, salted, normalized, and do not expose the 
   assert.notEqual(first, otherNamespace);
   assert.equal(first.includes('visitor@example.com'), false);
   assert.equal(first.length, 64);
+});
+
+
+test('global rate-limit key is stable, salted, and distinct from email keys', async () => {
+  const salt = 'test-only-rate-limit-salt-with-at-least-32-characters';
+  const first = await portfolioGlobalRateLimitKey(salt);
+  const second = await portfolioGlobalRateLimitKey(salt);
+  const email = await portfolioRateLimitKey(salt, 'global@example.com');
+  assert.equal(first, second);
+  assert.notEqual(first, email);
+  assert.match(first, /^[0-9a-f]{64}$/);
+});
+
+test('rate-limit key helpers reject weak salts', async () => {
+  await assert.rejects(() => portfolioGlobalRateLimitKey('short'));
+  await assert.rejects(() => portfolioRateLimitKey('short', 'person@example.com'));
 });
