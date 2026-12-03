@@ -3,6 +3,8 @@ name: Dependency Lockfile Remediation
 on:
   push:
     branches: [security/dependency-lock-remediation]
+  pull_request:
+    branches: [security/portfolio-contact-p0-implementation]
 
 permissions:
   contents: read
