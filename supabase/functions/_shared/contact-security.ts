@@ -127,3 +127,16 @@ export async function portfolioRateLimitKey(
     byte.toString(16).padStart(2, '0')
   ).join('');
 }
+
+
+/** Hash a fixed global bucket to cap aggregate submissions without trusting client IP headers. */
+export async function portfolioGlobalRateLimitKey(salt: string): Promise<string> {
+  if (!salt || salt.length < 32) throw new Error('Rate-limit salt is not configured');
+  const input = new TextEncoder().encode(
+    salt + ':onoja_portfolio_contact:v1:global:all',
+  );
+  const digest = await crypto.subtle.digest('SHA-256', input);
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
+}
