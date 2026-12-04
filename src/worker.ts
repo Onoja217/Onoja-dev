@@ -53,7 +53,7 @@ async function readBodyBounded(request: Request): Promise<Uint8Array | null> {
   return body;
 }
 
-async function signBody(timestamp: string, body: Uint8Array, secret: string): Promise<string> {
+async function signBody(timestamp: string, clientIp: string, body: Uint8Array, secret: string): Promise<string> {
   const bodyHash = await hex(await crypto.subtle.digest('SHA-256', body));
   const key = await crypto.subtle.importKey(
     'raw',
@@ -65,7 +65,7 @@ async function signBody(timestamp: string, body: Uint8Array, secret: string): Pr
   const signature = await crypto.subtle.sign(
     'HMAC',
     key,
-    new TextEncoder().encode(timestamp + '.' + bodyHash),
+    new TextEncoder().encode(timestamp + '.' + clientIp + '.' + bodyHash),
   );
   return hex(signature);
 }
@@ -121,8 +121,13 @@ export default {
     const body = await readBodyBounded(request);
     if (!body) return json(413, 'Request body too large or unreadable');
 
+    // Cloudflare overwrites CF-Connecting-IP at its edge. Never use X-Forwarded-For.
+    const clientIp = request.headers.get('cf-connecting-ip');
+    if (!clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) {
+      return json(503, 'Trusted client identity is unavailable');
+    }
     const timestamp = Math.floor(Date.now() / 1000).toString();
-    const signature = await signBody(timestamp, body, secret);
+    const signature = await signBody(timestamp, clientIp, body, secret);
     target.pathname = '/functions/v1/portfolio-contact-notification';
     target.search = '';
 
@@ -136,6 +141,7 @@ export default {
           'apikey': publishableKey,
           'x-portfolio-worker-timestamp': timestamp,
           'x-portfolio-worker-signature': signature,
+          'x-portfolio-client-ip': clientIp,
         },
         body,
         redirect: 'manual',
