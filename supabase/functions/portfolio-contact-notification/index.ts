@@ -2,8 +2,10 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import {
   portfolioGlobalRateLimitKey,
   portfolioRateLimitKey,
-  readBoundedJsonObject,
+  parseBoundedJsonObject,
+  readBoundedBody,
   verifyPortfolioTurnstile,
+  verifyPortfolioWorkerSignature,
 } from '../_shared/contact-security.ts';
 
 const allowedOrigins = new Set([
@@ -70,14 +72,34 @@ Deno.serve(async (request: Request) => {
   if (request.method !== 'POST') {
     return respond(405, { error: 'Method not allowed' }, origin);
   }
-  if (!origin || !allowedOrigins.has(origin)) {
-    return respond(403, { error: 'Origin not allowed' }, origin);
-  }
   if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
     return respond(415, { error: 'Content-Type must be application/json' }, origin);
   }
 
-  const parsedBody = await readBoundedJsonObject(request, 8192);
+  const proxySecret = Deno.env.get('PORTFOLIO_CONTACT_WORKER_HMAC_SECRET');
+  if (!proxySecret || proxySecret.length < 32) {
+    console.error('Contact Worker authentication is not configured');
+    return respond(503, { error: 'Contact service is not fully configured yet.' }, origin);
+  }
+
+  const rawBody = await readBoundedBody(request, 8192);
+  if (!rawBody.ok) {
+    return respond(rawBody.status, { error: rawBody.error }, origin);
+  }
+  const signatureValid = await verifyPortfolioWorkerSignature(
+    request.headers.get('x-portfolio-worker-timestamp'),
+    request.headers.get('x-portfolio-worker-signature'),
+    rawBody.value,
+    proxySecret,
+  );
+  if (!signatureValid) {
+    return respond(401, { error: 'Request must come through the trusted contact gateway.' }, origin);
+  }
+
+  if (!origin || !allowedOrigins.has(origin)) {
+    return respond(403, { error: 'Origin not allowed' }, origin);
+  }
+  const parsedBody = parseBoundedJsonObject(rawBody.value);
   if (!parsedBody.ok) {
     return respond(parsedBody.status, { error: parsedBody.error }, origin);
   }
@@ -139,8 +161,8 @@ Deno.serve(async (request: Request) => {
   });
 
   // This aggregate cap runs before Siteverify, so rotating email addresses or
-  // invalid tokens cannot create unbounded verification traffic. No client IP
-  // header is trusted until the hosted ingress contract is independently proven.
+  // invalid tokens cannot create unbounded verification traffic. Client IP is
+  // not used as an identity until a separate trusted-provenance policy is adopted.
   let globalRateLimitKey: string;
   try {
     globalRateLimitKey = await portfolioGlobalRateLimitKey(rateLimitSalt);
