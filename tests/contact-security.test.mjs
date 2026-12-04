@@ -110,6 +110,7 @@ test('rate-limit key helpers reject weak salts', async () => {
 test('Worker HMAC authentication rejects missing, forged, expired, and body-tampered requests', async () => {
   const secret = 'test-only-contact-proxy-secret-0123456789abcdef';
   const timestamp = Math.floor(Date.now() / 1000).toString();
+  const clientIp = '203.0.113.7';
   const body = new TextEncoder().encode('{"name":"Synthetic visitor"}');
   const bodyHash = Array.from(
     new Uint8Array(await crypto.subtle.digest('SHA-256', body)),
@@ -125,7 +126,7 @@ test('Worker HMAC authentication rejects missing, forged, expired, and body-tamp
   const signatureBytes = await crypto.subtle.sign(
     'HMAC',
     key,
-    new TextEncoder().encode(timestamp + '.' + bodyHash),
+    new TextEncoder().encode(timestamp + '.' + clientIp + '.' + bodyHash),
   );
   const signature = Array.from(new Uint8Array(signatureBytes), byte => byte.toString(16).padStart(2, '0')).join('');
 
