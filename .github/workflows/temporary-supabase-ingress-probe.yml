@@ -52,10 +52,18 @@ jobs:
                   }
 
           print(json.dumps(results, indent=2, sort_keys=True))
-          if any(item.get("http_status") != 200 for item in results.values()):
-              raise SystemExit("At least one diagnostic request did not return HTTP 200.")
 
-          print("\nInterpretation:")
-          print("- If a sentinel value appears in the corresponding observed header, that header is caller-controlled on this path.")
-          print("- If the edge replaces or removes a sentinel, that is evidence for this request path only; it is not proof for every ingress path.")
+          assert results["baseline"]["http_status"] == 200, "Baseline request must succeed."
+          for case in ("forged_cf_connecting_ip", "both_forged"):
+              item = results[case]
+              assert item["http_status"] in (200, 403), f"Unexpected status for {case}: {item['http_status']}"
+              observed = item.get("observed_headers", {})
+              assert observed.get("cf-connecting-ip") != "198.51.100.79" and observed.get("cf-connecting-ip") != "198.51.100.77", "Forged CF-Connecting-IP reached the function."
+              assert "198.51.100.80" not in (observed.get("x-forwarded-for") or ""), "Forged X-Forwarded-For reached the function."
+          xff = results["forged_x_forwarded_for"]
+          assert xff["http_status"] == 200, "X-Forwarded-For test should reach the function."
+          assert "198.51.100.78" not in (xff.get("observed_headers", {}).get("x-forwarded-for") or ""), "Forged X-Forwarded-For reached the function."
+
+          print("\nPASS: baseline succeeded; caller-supplied sentinels were blocked or not forwarded on this tested Supabase ingress path.")
+          print("Scope: this validates only the tested public function URL and runner path, not every Supabase ingress or alternate origin.")
           PY
