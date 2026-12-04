@@ -1,37 +1,23 @@
-export type BoundedJsonResult =
-  | { ok: true; value: Record<string, unknown> }
+export type BoundedBodyResult =
+  | { ok: true; value: Uint8Array }
   | { ok: false; status: 400 | 413; error: string };
 
-/**
- * Read and parse a JSON object while enforcing a byte limit on the actual stream.
- * Content-Length is only an early-rejection hint; it is never trusted as the limit.
- */
-export async function readBoundedJsonObject(
+export async function readBoundedBody(
   request: Request,
   maxBytes: number,
-): Promise<BoundedJsonResult> {
+): Promise<BoundedBodyResult> {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) {
     throw new RangeError('maxBytes must be a positive safe integer');
   }
-
   const declaredLength = request.headers.get('content-length');
   if (declaredLength !== null) {
-    if (!/^\d+$/.test(declaredLength)) {
-      return { ok: false, status: 400, error: 'Invalid Content-Length' };
-    }
-    if (Number(declaredLength) > maxBytes) {
-      return { ok: false, status: 413, error: 'Request body too large' };
-    }
+    if (!/^\\d+$/.test(declaredLength)) return { ok: false, status: 400, error: 'Invalid Content-Length' };
+    if (Number(declaredLength) > maxBytes) return { ok: false, status: 413, error: 'Request body too large' };
   }
-
-  if (!request.body) {
-    return { ok: false, status: 400, error: 'Invalid JSON body' };
-  }
-
+  if (!request.body) return { ok: false, status: 400, error: 'Invalid JSON body' };
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
-
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -48,25 +34,65 @@ export async function readBoundedJsonObject(
   } finally {
     reader.releaseLock();
   }
-
   const bytes = new Uint8Array(totalBytes);
   let offset = 0;
   for (const chunk of chunks) {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
+  return { ok: true, value: bytes };
+}
 
+export function parseBoundedJsonObject(bytes: Uint8Array): BoundedJsonResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     return { ok: false, status: 400, error: 'Invalid JSON body' };
   }
-
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { ok: false, status: 400, error: 'Invalid request body' };
   }
   return { ok: true, value: parsed as Record<string, unknown> };
+}
+
+/** Verify the Cloudflare Worker HMAC over a timestamp and the exact raw body. */
+export async function verifyPortfolioWorkerSignature(
+  timestamp: string | null,
+  signature: string | null,
+  body: Uint8Array,
+  secret: string,
+  nowMs = Date.now(),
+): Promise<boolean> {
+  if (!timestamp || !/^\\d{10}$/.test(timestamp) || !signature || !/^[0-9a-f]{64}$/.test(signature) || !secret) {
+    return false;
+  }
+  const timestampMs = Number(timestamp) * 1000;
+  if (!Number.isSafeInteger(timestampMs) || Math.abs(nowMs - timestampMs) > 60_000) return false;
+  const digest = await crypto.subtle.digest('SHA-256', body);
+  const bodyHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  const canonical = new TextEncoder().encode(timestamp + '.' + bodyHash);
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'],
+  );
+  const signatureBytes = new Uint8Array(signature.match(/.{2}/g)!.map(byte => Number.parseInt(byte, 16)));
+  return crypto.subtle.verify('HMAC', key, signatureBytes, canonical);
+}
+
+export type BoundedJsonResult =
+  | { ok: true; value: Record<string, unknown> }
+  | { ok: false; status: 400 | 413; error: string };
+
+/**
+ * Read and parse a JSON object while enforcing a byte limit on the actual stream.
+ * Content-Length is only an early-rejection hint; it is never trusted as the limit.
+ */
+export async function readBoundedJsonObject(
+  request: Request,
+  maxBytes: number,
+): Promise<BoundedJsonResult> {
+  const body = await readBoundedBody(request, maxBytes);
+  return body.ok ? parseBoundedJsonObject(body.value) : body;
 }
 
 type TurnstileResponse = {
