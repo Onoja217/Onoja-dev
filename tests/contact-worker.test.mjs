@@ -6,6 +6,7 @@ import { verifyPortfolioWorkerSignature } from '../supabase/functions/_shared/co
 const secret = 'test-only-contact-proxy-secret-0123456789abcdef';
 
 test('Worker signs the exact request body and forwards only to the configured Supabase function', async () => {
+  const clientIp = '203.0.113.7';
   const body = JSON.stringify({
     name: 'Synthetic visitor',
     email: 'visitor@example.test',
@@ -30,6 +31,7 @@ test('Worker signs the exact request body and forwards only to the configured Su
       headers: {
         Origin: 'https://onoja.is-a.dev',
         'Content-Type': 'application/json',
+        'CF-Connecting-IP': clientIp,
       },
       body,
     });
@@ -44,11 +46,13 @@ test('Worker signs the exact request body and forwards only to the configured Su
     const headers = new Headers(forwardedInit?.headers);
     assert.equal(headers.get('origin'), 'https://onoja.is-a.dev');
     assert.equal(headers.get('apikey'), 'sb_publishable_test_key');
+    assert.equal(headers.get('x-portfolio-client-ip'), clientIp);
     const rawBody = new TextEncoder().encode(body);
     assert.equal(await verifyPortfolioWorkerSignature(
       headers.get('x-portfolio-worker-timestamp'),
       headers.get('x-portfolio-worker-signature'),
       rawBody,
+      clientIp,
       secret,
     ), true);
     assert.deepEqual(await response.json(), { success: true, notificationSent: true });
