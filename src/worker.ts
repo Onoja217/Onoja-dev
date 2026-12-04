@@ -1,0 +1,122 @@
+interface AssetFetcher {
+  fetch(request: Request): Promise<Response>;
+}
+
+interface Env {
+  ASSETS: AssetFetcher;
+  SUPABASE_FUNCTION_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
+  CONTACT_PROXY_HMAC_SECRET?: string;
+}
+
+const ALLOWED_HOSTNAMES = new Set([
+  'onoja.is-a.dev',
+  'onoja-dev-portfolio.pages.dev',
+]);
+const MAX_BODY_BYTES = 8192;
+
+async function hex(bytes: ArrayBuffer): Promise<string> {
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function signBody(timestamp: string, body: Uint8Array, secret: string): Promise<string> {
+  const bodyHash = await hex(await crypto.subtle.digest('SHA-256', body));
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    new TextEncoder().encode(timestamp + '.' + bodyHash),
+  );
+  return hex(signature);
+}
+
+function json(status: number, message: string): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const incomingUrl = new URL(request.url);
+    if (incomingUrl.pathname !== '/api/contact') {
+      return env.ASSETS.fetch(request);
+    }
+    if (request.method !== 'POST') return json(405, 'Method not allowed');
+
+    const origin = request.headers.get('origin');
+    if (
+      incomingUrl.protocol !== 'https:' ||
+      !ALLOWED_HOSTNAMES.has(incomingUrl.hostname) ||
+      origin !== incomingUrl.origin
+    ) {
+      return json(403, 'Origin not allowed');
+    }
+    if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
+      return json(415, 'Content-Type must be application/json');
+    }
+
+    const secret = env.CONTACT_PROXY_HMAC_SECRET;
+    const baseUrl = env.SUPABASE_FUNCTION_URL;
+    const publishableKey = env.SUPABASE_PUBLISHABLE_KEY;
+    if (!secret || secret.length < 32 || !baseUrl || !publishableKey) {
+      return json(503, 'Contact gateway is not configured');
+    }
+
+    let target: URL;
+    try {
+      target = new URL(baseUrl);
+    } catch {
+      return json(503, 'Contact gateway is not configured');
+    }
+    if (target.protocol !== 'https:' || !target.hostname.endsWith('.supabase.co')) {
+      return json(503, 'Contact gateway is not configured');
+    }
+
+    const body = new Uint8Array(await request.arrayBuffer());
+    if (body.byteLength > MAX_BODY_BYTES) return json(413, 'Request body too large');
+
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const signature = await signBody(timestamp, body, secret);
+    target.pathname = '/functions/v1/portfolio-contact-notification';
+    target.search = '';
+
+    let upstream: Response;
+    try {
+      upstream = await fetch(target, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Origin': origin,
+          'apikey': publishableKey,
+          'x-portfolio-worker-timestamp': timestamp,
+          'x-portfolio-worker-signature': signature,
+        },
+        body,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      return json(502, 'Contact service is temporarily unavailable');
+    }
+
+    const responseHeaders = new Headers({
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    const contentType = upstream.headers.get('content-type');
+    if (contentType) responseHeaders.set('Content-Type', contentType);
+    return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+  },
+};
