@@ -111,6 +111,18 @@ global_third=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.c
   exit 1
 }
 
+# Signed client-IP identities use the same atomic RPC with a dedicated 30/15m cap.
+client_allowed=0
+for _ in $(seq 1 30); do
+  result=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit(repeat('f',64), 900, 30);")
+  [[ "$result" == "t" ]] && client_allowed=$((client_allowed + 1))
+done
+client_denied=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit(repeat('f',64), 900, 30);")
+[[ "$client_allowed" == "30" && "$client_denied" == "f" ]] || {
+  echo "ERROR: client-IP cap expected 30 allowed and then denied; got allowed=$client_allowed denied=$client_denied" >&2
+  exit 1
+}
+
 # Expired rows are removed only by the separate maintenance function.
 "${psql_base[@]}" -c "SET ROLE service_role; INSERT INTO public.portfolio_contact_rate_limits(key_hash,window_started_at,request_count,updated_at) VALUES (repeat('e',64), now()-interval '25 hours', 1, now()-interval '25 hours');"
 deleted=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.cleanup_portfolio_contact_rate_limits();")
