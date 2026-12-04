@@ -22,7 +22,7 @@ async function hex(bytes: ArrayBuffer): Promise<string> {
 async function readBodyBounded(request: Request): Promise<Uint8Array | null> {
   const declaredLength = request.headers.get('content-length');
   if (declaredLength !== null) {
-    if (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES) return null;
+    if (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES) return null;
   }
   if (!request.body) return null;
   const reader = request.body.getReader();
