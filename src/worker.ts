@@ -19,6 +19,40 @@ async function hex(bytes: ArrayBuffer): Promise<string> {
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+async function readBodyBounded(request: Request): Promise<Uint8Array | null> {
+  const declaredLength = request.headers.get('content-length');
+  if (declaredLength !== null) {
+    if (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES) return null;
+  }
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel('Request body too large').catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 async function signBody(timestamp: string, body: Uint8Array, secret: string): Promise<string> {
   const bodyHash = await hex(await crypto.subtle.digest('SHA-256', body));
   const key = await crypto.subtle.importKey(
@@ -84,8 +118,8 @@ export default {
       return json(503, 'Contact gateway is not configured');
     }
 
-    const body = new Uint8Array(await request.arrayBuffer());
-    if (body.byteLength > MAX_BODY_BYTES) return json(413, 'Request body too large');
+    const body = await readBodyBounded(request);
+    if (!body) return json(413, 'Request body too large or unreadable');
 
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const signature = await signBody(timestamp, body, secret);
