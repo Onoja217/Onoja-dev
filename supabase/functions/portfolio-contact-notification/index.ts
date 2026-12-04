@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import {
+  portfolioClientRateLimitKey,
   portfolioGlobalRateLimitKey,
   portfolioRateLimitKey,
   parseBoundedJsonObject,
@@ -86,10 +87,12 @@ Deno.serve(async (request: Request) => {
   if (!rawBody.ok) {
     return respond(rawBody.status, { error: rawBody.error }, origin);
   }
+  const trustedClientIp = request.headers.get('x-portfolio-client-ip');
   const signatureValid = await verifyPortfolioWorkerSignature(
     request.headers.get('x-portfolio-worker-timestamp'),
     request.headers.get('x-portfolio-worker-signature'),
     rawBody.value,
+    trustedClientIp,
     proxySecret,
   );
   if (!signatureValid) {
@@ -184,6 +187,32 @@ Deno.serve(async (request: Request) => {
   }
   if (globallyAllowed !== true) {
     return respond(429, { error: 'The contact service is temporarily busy. Please try again later.' }, origin);
+  }
+
+  // The IP claim is accepted only because it is included in the Worker HMAC.
+  // Hash it before persistence; never store the raw client address.
+  let clientRateLimitKey: string;
+  try {
+    if (!trustedClientIp) throw new Error('Missing signed client IP');
+    clientRateLimitKey = await portfolioClientRateLimitKey(rateLimitSalt, trustedClientIp);
+  } catch {
+    console.error('Contact client rate-limit key could not be created');
+    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+  }
+  const { data: clientAllowed, error: clientRateLimitError } = await db.rpc(
+    'check_portfolio_contact_rate_limit',
+    {
+      p_key_hash: clientRateLimitKey,
+      p_window_seconds: 900,
+      p_max_requests: 30,
+    },
+  );
+  if (clientRateLimitError) {
+    console.error('Contact client rate-limit check failed', { code: clientRateLimitError.code });
+    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+  }
+  if (clientAllowed !== true) {
+    return respond(429, { error: 'Too many requests from this network. Please try again later.' }, origin);
   }
 
   const challengeValid = await verifyPortfolioTurnstile(
