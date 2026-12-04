@@ -11,7 +11,7 @@ export async function readBoundedBody(
   }
   const declaredLength = request.headers.get('content-length');
   if (declaredLength !== null) {
-    if (!/^\\d+$/.test(declaredLength)) return { ok: false, status: 400, error: 'Invalid Content-Length' };
+    if (!/^\d+$/.test(declaredLength)) return { ok: false, status: 400, error: 'Invalid Content-Length' };
     if (Number(declaredLength) > maxBytes) return { ok: false, status: 413, error: 'Request body too large' };
   }
   if (!request.body) return { ok: false, status: 400, error: 'Invalid JSON body' };
@@ -65,7 +65,7 @@ export async function verifyPortfolioWorkerSignature(
   secret: string,
   nowMs = Date.now(),
 ): Promise<boolean> {
-  if (!timestamp || !/^\\d{10}$/.test(timestamp) || !signature || !/^[0-9a-f]{64}$/.test(signature) || !secret || !clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) {
+  if (!timestamp || !/^\d{10}$/.test(timestamp) || !signature || !/^[0-9a-f]{64}$/.test(signature) || !secret || !clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) {
     return false;
   }
   const timestampMs = Number(timestamp) * 1000;
