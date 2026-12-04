@@ -72,7 +72,7 @@ export async function verifyPortfolioWorkerSignature(
   if (!Number.isSafeInteger(timestampMs) || Math.abs(nowMs - timestampMs) > 60_000) return false;
   const digest = await crypto.subtle.digest('SHA-256', body);
   const bodyHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-  const canonical = new TextEncoder().encode(timestamp + '.' + bodyHash);
+  const canonical = new TextEncoder().encode(timestamp + '.' + clientIp + '.' + bodyHash);
   const key = await crypto.subtle.importKey(
     'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'],
   );
