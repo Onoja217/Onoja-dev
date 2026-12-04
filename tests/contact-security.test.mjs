@@ -5,6 +5,7 @@ import {
   portfolioRateLimitKey,
   readBoundedJsonObject,
   verifyPortfolioTurnstile,
+  verifyPortfolioWorkerSignature,
 } from '../supabase/functions/_shared/contact-security.ts';
 
 test('bounded JSON reader accepts a valid object', async () => {
@@ -103,4 +104,39 @@ test('global rate-limit key is stable, salted, and distinct from email keys', as
 test('rate-limit key helpers reject weak salts', async () => {
   await assert.rejects(() => portfolioGlobalRateLimitKey('short'));
   await assert.rejects(() => portfolioRateLimitKey('short', 'person@example.com'));
+});
+
+test('Worker HMAC authentication rejects missing, forged, expired, and body-tampered requests', async () => {
+  const secret = 'test-only-contact-proxy-secret-0123456789abcdef';
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const body = new TextEncoder().encode('{"name":"Synthetic visitor"}');
+  const bodyHash = Array.from(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', body)),
+    byte => byte.toString(16).padStart(2, '0'),
+  ).join('');
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signatureBytes = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    new TextEncoder().encode(timestamp + '.' + bodyHash),
+  );
+  const signature = Array.from(new Uint8Array(signatureBytes), byte => byte.toString(16).padStart(2, '0')).join('');
+
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, secret), true);
+  assert.equal(await verifyPortfolioWorkerSignature(null, signature, body, secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, '0'.repeat(64), body, secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, new TextEncoder().encode('{}'), secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(
+    String(Math.floor(Date.now() / 1000) - 120),
+    signature,
+    body,
+    secret,
+  ), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, 'wrong-secret-012345678901234567890'), false);
 });
