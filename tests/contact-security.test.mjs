@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  portfolioClientRateLimitKey,
   portfolioGlobalRateLimitKey,
   portfolioRateLimitKey,
   readBoundedJsonObject,
@@ -128,15 +129,25 @@ test('Worker HMAC authentication rejects missing, forged, expired, and body-tamp
   );
   const signature = Array.from(new Uint8Array(signatureBytes), byte => byte.toString(16).padStart(2, '0')).join('');
 
-  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, secret), true);
-  assert.equal(await verifyPortfolioWorkerSignature(null, signature, body, secret), false);
-  assert.equal(await verifyPortfolioWorkerSignature(timestamp, '0'.repeat(64), body, secret), false);
-  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, new TextEncoder().encode('{}'), secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, secret), true);
+  assert.equal(await verifyPortfolioWorkerSignature(null, signature, body, clientIp, secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, '0'.repeat(64), body, clientIp, secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, new TextEncoder().encode('{}'), clientIp, secret), false);
   assert.equal(await verifyPortfolioWorkerSignature(
     String(Math.floor(Date.now() / 1000) - 120),
     signature,
     body,
+    clientIp,
     secret,
   ), false);
-  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, 'wrong-secret-012345678901234567890'), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, 'wrong-secret-012345678901234567890'), false);
+});
+
+test('client IP rate-limit keys are salted and never expose the raw address', async () => {
+  const salt = 'test-only-rate-limit-salt-with-at-least-32-characters';
+  const key = await portfolioClientRateLimitKey(salt, '203.0.113.7');
+  assert.match(key, /^[0-9a-f]{64}$/);
+  assert.equal(key.includes('203.0.113.7'), false);
+  assert.notEqual(key, await portfolioClientRateLimitKey('different-test-salt-with-at-least-32-characters', '203.0.113.7'));
+  await assert.rejects(() => portfolioClientRateLimitKey(salt, 'not-an-ip'));
 });
