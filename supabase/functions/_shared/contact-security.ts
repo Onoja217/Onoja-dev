@@ -56,7 +56,7 @@ export function parseBoundedJsonObject(bytes: Uint8Array): BoundedJsonResult {
   return { ok: true, value: parsed as Record<string, unknown> };
 }
 
-/** Verify the Cloudflare Worker HMAC over a timestamp and the exact raw body. */
+/** Verify the Cloudflare Worker HMAC over the timestamp, signed client IP, and exact raw body. */
 export async function verifyPortfolioWorkerSignature(
   timestamp: string | null,
   signature: string | null,
