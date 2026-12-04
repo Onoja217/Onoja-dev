@@ -1,0 +1,61 @@
+name: Temporary Supabase ingress probe
+
+on:
+  push:
+    branches:
+      - test/temporary-supabase-ingress-probe
+
+permissions:
+  contents: read
+
+jobs:
+  ingress-header-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send baseline and spoofed-header requests
+        env:
+          PROBE_URL: https://lftcsnanwsiwbzbwfouy.supabase.co/functions/v1/temporary-ingress-header-probe
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+          import urllib.error
+
+          url = os.environ["PROBE_URL"]
+          cases = [
+              ("baseline", {}),
+              ("forged_cf_connecting_ip", {"CF-Connecting-IP": "198.51.100.77"}),
+              ("forged_x_forwarded_for", {"X-Forwarded-For": "198.51.100.78"}),
+              ("both_forged", {
+                  "CF-Connecting-IP": "198.51.100.79",
+                  "X-Forwarded-For": "198.51.100.80",
+              }),
+          ]
+
+          results = {}
+          for name, headers in cases:
+              request = urllib.request.Request(url, headers=headers, method="GET")
+              try:
+                  with urllib.request.urlopen(request, timeout=15) as response:
+                      payload = json.loads(response.read().decode("utf-8"))
+                      results[name] = {
+                          "http_status": response.status,
+                          "observed_headers": payload.get("observed_headers", {}),
+                          "expires_at": payload.get("expires_at"),
+                      }
+              except urllib.error.HTTPError as error:
+                  results[name] = {
+                      "http_status": error.code,
+                      "body": error.read().decode("utf-8", errors="replace")[:500],
+                  }
+
+          print(json.dumps(results, indent=2, sort_keys=True))
+          if any(item.get("http_status") != 200 for item in results.values()):
+              raise SystemExit("At least one diagnostic request did not return HTTP 200.")
+
+          print("\nInterpretation:")
+          print("- If a sentinel value appears in the corresponding observed header, that header is caller-controlled on this path.")
+          print("- If the edge replaces or removes a sentinel, that is evidence for this request path only; it is not proof for every ingress path.")
+          PY
