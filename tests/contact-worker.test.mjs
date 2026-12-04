@@ -15,7 +15,7 @@ test('Worker signs the exact request body and forwards only to the configured Su
     turnstileToken: 'test-token',
   });
   let forwardedUrl = '';
-  let forwardedInit: RequestInit | undefined;
+  let forwardedInit;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     forwardedUrl = String(input);
