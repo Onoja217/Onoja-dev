@@ -1,4 +1,5 @@
 name: Portfolio Quality Checks
+# The npm test suite includes contact Worker and HMAC authentication regression coverage.
 
 on:
   pull_request:
