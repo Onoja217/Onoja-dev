@@ -1,8 +1,36 @@
 -- Move portfolio contact writes behind the Edge Function and add a
--- server-role-only, atomic rate limiter. This migration contains no data changes.
+-- server-role-only, atomic rate limiter.
 BEGIN;
 
 GRANT USAGE ON SCHEMA public TO service_role;
+
+-- Add constraints explicitly: earlier migrations may already have created this
+-- table, making their later CREATE TABLE IF NOT EXISTS a no-op. NOT VALID avoids
+-- rejecting legacy rows while enforcing the checks for new and changed rows.
+DO $constraints$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'contact_messages_name_length' AND conrelid = 'public.contact_messages'::regclass) THEN
+    ALTER TABLE public.contact_messages ADD CONSTRAINT contact_messages_name_length
+      CHECK (char_length(btrim(name)) BETWEEN 2 AND 100) NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'contact_messages_email_length' AND conrelid = 'public.contact_messages'::regclass) THEN
+    ALTER TABLE public.contact_messages ADD CONSTRAINT contact_messages_email_length
+      CHECK (char_length(btrim(email)) BETWEEN 3 AND 254) NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'contact_messages_email_format' AND conrelid = 'public.contact_messages'::regclass) THEN
+    ALTER TABLE public.contact_messages ADD CONSTRAINT contact_messages_email_format
+      CHECK (btrim(email) ~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'contact_messages_subject_length' AND conrelid = 'public.contact_messages'::regclass) THEN
+    ALTER TABLE public.contact_messages ADD CONSTRAINT contact_messages_subject_length
+      CHECK (char_length(btrim(subject)) BETWEEN 3 AND 150) NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'contact_messages_message_length' AND conrelid = 'public.contact_messages'::regclass) THEN
+    ALTER TABLE public.contact_messages ADD CONSTRAINT contact_messages_message_length
+      CHECK (char_length(btrim(message)) BETWEEN 10 AND 5000) NOT VALID;
+  END IF;
+END;
+$constraints$;
 
 -- The public form must call portfolio-contact-notification; browser clients
 -- must not be able to bypass Turnstile, validation, or rate limiting.
@@ -61,26 +89,17 @@ BEGIN
   END IF;
 
   INSERT INTO public.portfolio_contact_rate_limits AS current_limit (
-    key_hash,
-    window_started_at,
-    request_count,
-    updated_at
+    key_hash, window_started_at, request_count, updated_at
   )
   VALUES (p_key_hash, v_now, 1, v_now)
   ON CONFLICT (key_hash) DO UPDATE
   SET
     window_started_at = CASE
-      WHEN current_limit.window_started_at <=
-        v_now - (p_window_seconds * interval '1 second')
-      THEN v_now
-      ELSE current_limit.window_started_at
-    END,
+      WHEN current_limit.window_started_at <= v_now - (p_window_seconds * interval '1 second')
+      THEN v_now ELSE current_limit.window_started_at END,
     request_count = CASE
-      WHEN current_limit.window_started_at <=
-        v_now - (p_window_seconds * interval '1 second')
-      THEN 1
-      ELSE current_limit.request_count + 1
-    END,
+      WHEN current_limit.window_started_at <= v_now - (p_window_seconds * interval '1 second')
+      THEN 1 ELSE current_limit.request_count + 1 END,
     updated_at = v_now
   RETURNING request_count <= p_max_requests INTO v_allowed;
 
@@ -88,10 +107,8 @@ BEGIN
 END;
 $function$;
 
-
 -- Cleanup is deliberately separate from the hot submission path. Schedule this
--- service-role-only function (for example with Supabase Cron) at a bounded
--- cadence; the 24-hour retention window applies to hashed identifiers only.
+-- service-role-only function at a bounded cadence (recommended hourly).
 CREATE OR REPLACE FUNCTION public.cleanup_portfolio_contact_rate_limits()
 RETURNS integer
 LANGUAGE plpgsql
@@ -113,8 +130,6 @@ REVOKE ALL ON FUNCTION public.cleanup_portfolio_contact_rate_limits()
 GRANT EXECUTE ON FUNCTION public.cleanup_portfolio_contact_rate_limits()
   TO service_role;
 
--- PostgreSQL grants EXECUTE on new functions to PUBLIC by default. Revoke it
--- explicitly, then grant only the server-side Supabase service role.
 REVOKE ALL ON FUNCTION public.check_portfolio_contact_rate_limit(text, integer, integer)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.check_portfolio_contact_rate_limit(text, integer, integer)
