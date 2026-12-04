@@ -164,8 +164,8 @@ Deno.serve(async (request: Request) => {
   });
 
   // This aggregate cap runs before Siteverify, so rotating email addresses or
-  // invalid tokens cannot create unbounded verification traffic. Client IP is
-  // not used as an identity until a separate trusted-provenance policy is adopted.
+  // invalid tokens cannot create unbounded verification traffic. The client-IP
+  // claim is signed by the Worker and hashed before it is used as a rate key.
   let globalRateLimitKey: string;
   try {
     globalRateLimitKey = await portfolioGlobalRateLimitKey(rateLimitSalt);
