@@ -53,7 +53,7 @@ async function readBodyBounded(request: Request): Promise<Uint8Array | null> {
   return body;
 }
 
-async function signBody(timestamp: string, clientIp: string, body: Uint8Array, secret: string): Promise<string> {
+async function signBody(timestamp: string, clientIp: string, body: ArrayBuffer, secret: string): Promise<string> {
   const bodyHash = await hex(await crypto.subtle.digest('SHA-256', body));
   const key = await crypto.subtle.importKey(
     'raw',
@@ -127,7 +127,9 @@ export default {
       return json(503, 'Trusted client identity is unavailable');
     }
     const timestamp = Math.floor(Date.now() / 1000).toString();
-    const signature = await signBody(timestamp, clientIp, body, secret);
+    const bodyBuffer = new ArrayBuffer(body.byteLength);
+    new Uint8Array(bodyBuffer).set(body);
+    const signature = await signBody(timestamp, clientIp, bodyBuffer, secret);
     target.pathname = '/functions/v1/portfolio-contact-notification';
     target.search = '';
 
@@ -143,7 +145,7 @@ export default {
           'x-portfolio-worker-signature': signature,
           'x-portfolio-client-ip': clientIp,
         },
-        body,
+        body: bodyBuffer,
         redirect: 'manual',
         signal: AbortSignal.timeout(10000),
       });
