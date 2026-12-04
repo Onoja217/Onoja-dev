@@ -61,10 +61,11 @@ export async function verifyPortfolioWorkerSignature(
   timestamp: string | null,
   signature: string | null,
   body: Uint8Array,
+  clientIp: string | null,
   secret: string,
   nowMs = Date.now(),
 ): Promise<boolean> {
-  if (!timestamp || !/^\\d{10}$/.test(timestamp) || !signature || !/^[0-9a-f]{64}$/.test(signature) || !secret) {
+  if (!timestamp || !/^\\d{10}$/.test(timestamp) || !signature || !/^[0-9a-f]{64}$/.test(signature) || !secret || !clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) {
     return false;
   }
   const timestampMs = Number(timestamp) * 1000;
@@ -165,4 +166,18 @@ export async function portfolioGlobalRateLimitKey(salt: string): Promise<string>
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, '0')
   ).join('');
+}
+
+/** Hash the Cloudflare-asserted client IP; never persist the raw address. */
+export async function portfolioClientRateLimitKey(
+  salt: string,
+  clientIp: string,
+): Promise<string> {
+  if (!salt || salt.length < 32) throw new Error('Rate-limit salt is not configured');
+  if (!clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) throw new Error('Client IP is invalid');
+  const input = new TextEncoder().encode(
+    salt + ':onoja_portfolio_contact:v1:client_ip:' + clientIp.toLowerCase(),
+  );
+  const digest = await crypto.subtle.digest('SHA-256', input);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
