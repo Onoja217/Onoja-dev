@@ -131,6 +131,7 @@ test('Worker HMAC authentication rejects missing, forged, expired, and body-tamp
   const signature = Array.from(new Uint8Array(signatureBytes), byte => byte.toString(16).padStart(2, '0')).join('');
 
   assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, secret), true);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, '203.0.113.8', secret), false);
   assert.equal(await verifyPortfolioWorkerSignature(null, signature, body, clientIp, secret), false);
   assert.equal(await verifyPortfolioWorkerSignature(timestamp, '0'.repeat(64), body, clientIp, secret), false);
   assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, new TextEncoder().encode('{}'), clientIp, secret), false);
