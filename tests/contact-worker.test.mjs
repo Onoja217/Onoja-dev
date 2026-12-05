@@ -37,6 +37,7 @@ test('Worker signs the exact request body and forwards only to the configured Su
     });
     const response = await worker.fetch(request, {
       ASSETS: { fetch: async () => new Response('asset') },
+      CONTACT_RATE_LIMITER: { limit: async () => ({ success: true }) },
       SUPABASE_FUNCTION_URL: 'https://project.supabase.co',
       SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key',
       CONTACT_PROXY_HMAC_SECRET: secret,
@@ -81,6 +82,7 @@ test('Worker rejects a forged cross-origin request before contacting Supabase', 
       body: '{}',
     }), {
       ASSETS: { fetch: async () => new Response('asset') },
+      CONTACT_RATE_LIMITER: { limit: async () => ({ success: true }) },
       SUPABASE_FUNCTION_URL: 'https://project.supabase.co',
       SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key',
       CONTACT_PROXY_HMAC_SECRET: secret,
@@ -99,6 +101,7 @@ test('Worker fails closed when the signing secret is missing', async () => {
     body: '{}',
   }), {
     ASSETS: { fetch: async () => new Response('asset') },
+      CONTACT_RATE_LIMITER: { limit: async () => ({ success: true }) },
     SUPABASE_FUNCTION_URL: 'https://project.supabase.co',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key',
   });
@@ -122,17 +125,90 @@ test('Worker rejects oversized streamed bodies without forwarding them', async (
     });
     const response = await worker.fetch(new Request('https://onoja.is-a.dev/api/contact', {
       method: 'POST',
-      headers: { Origin: 'https://onoja.is-a.dev', 'Content-Type': 'application/json' },
+      headers: { Origin: 'https://onoja.is-a.dev', 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7' },
       body: stream,
       // Node requires duplex for streamed request bodies.
       duplex: 'half',
+    }), {
+      ASSETS: { fetch: async () => new Response('asset') },
+      CONTACT_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      SUPABASE_FUNCTION_URL: 'https://project.supabase.co',
+      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key',
+      CONTACT_PROXY_HMAC_SECRET: secret,
+    });
+    assert.equal(response.status, 413);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test('Worker edge rate limit is isolated by trusted client IP and blocks before upstream', async () => {
+  const counts = new Map();
+  let upstreamCalls = 0;
+  const limiter = {
+    limit: async ({ key }) => {
+      const count = (counts.get(key) ?? 0) + 1;
+      counts.set(key, count);
+      return { success: count <= 5 };
+    },
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    upstreamCalls += 1;
+    return new Response(JSON.stringify({ success: true }), { status: 200 });
+  };
+  const send = (ip) => worker.fetch(new Request('https://onoja.is-a.dev/api/contact', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://onoja.is-a.dev',
+      'Content-Type': 'application/json',
+      'CF-Connecting-IP': ip,
+    },
+    body: JSON.stringify({ name: 'Synthetic visitor' }),
+  }), {
+    ASSETS: { fetch: async () => new Response('asset') },
+    CONTACT_RATE_LIMITER: limiter,
+    SUPABASE_FUNCTION_URL: 'https://project.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key',
+    CONTACT_PROXY_HMAC_SECRET: secret,
+  });
+  try {
+    for (let i = 0; i < 5; i += 1) assert.equal((await send('203.0.113.7')).status, 200);
+    assert.equal((await send('203.0.113.7')).status, 429);
+    assert.equal((await send('203.0.113.8')).status, 200);
+    assert.equal(upstreamCalls, 6);
+    assert.equal(counts.get('portfolio-contact:203.0.113.7'), 6);
+    assert.equal(counts.get('portfolio-contact:203.0.113.8'), 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Worker fails closed when edge rate-limit binding is unavailable', async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    return new Response('unexpected');
+  };
+  try {
+    const response = await worker.fetch(new Request('https://onoja.is-a.dev/api/contact', {
+      method: 'POST',
+      headers: {
+        Origin: 'https://onoja.is-a.dev',
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': '203.0.113.7',
+      },
+      body: '{}',
     }), {
       ASSETS: { fetch: async () => new Response('asset') },
       SUPABASE_FUNCTION_URL: 'https://project.supabase.co',
       SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key',
       CONTACT_PROXY_HMAC_SECRET: secret,
     });
-    assert.equal(response.status, 413);
+    assert.equal(response.status, 503);
     assert.equal(called, false);
   } finally {
     globalThis.fetch = originalFetch;
