@@ -3,6 +3,10 @@ import test from 'node:test';
 import {
   portfolioClientRateLimitKey,
   portfolioGlobalRateLimitKey,
+  portfolioVerificationGlobalRateLimitKey,
+  portfolioVerificationClientRateLimitKey,
+  portfolioReplayNonceKey,
+  runAfterSuccessfulTurnstile,
   portfolioRateLimitKey,
   readBoundedJsonObject,
   verifyPortfolioTurnstile,
@@ -112,6 +116,7 @@ test('Worker HMAC authentication rejects missing, forged, expired, and body-tamp
   const timestamp = Math.floor(Date.now() / 1000).toString();
   const clientIp = '203.0.113.7';
   const body = new TextEncoder().encode('{"name":"Synthetic visitor"}');
+  const nonce = '123e4567-e89b-42d3-a456-426614174000';
   const bodyHash = Array.from(
     new Uint8Array(await crypto.subtle.digest('SHA-256', body)),
     byte => byte.toString(16).padStart(2, '0'),
@@ -126,23 +131,24 @@ test('Worker HMAC authentication rejects missing, forged, expired, and body-tamp
   const signatureBytes = await crypto.subtle.sign(
     'HMAC',
     key,
-    new TextEncoder().encode(timestamp + '.' + clientIp + '.' + bodyHash),
+    new TextEncoder().encode(timestamp + '.' + clientIp + '.' + nonce + '.' + bodyHash),
   );
   const signature = Array.from(new Uint8Array(signatureBytes), byte => byte.toString(16).padStart(2, '0')).join('');
 
-  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, secret), true);
-  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, '203.0.113.8', secret), false);
-  assert.equal(await verifyPortfolioWorkerSignature(null, signature, body, clientIp, secret), false);
-  assert.equal(await verifyPortfolioWorkerSignature(timestamp, '0'.repeat(64), body, clientIp, secret), false);
-  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, new TextEncoder().encode('{}'), clientIp, secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, nonce, secret), true);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, '203.0.113.8', nonce, secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(null, signature, body, clientIp, nonce, secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, '0'.repeat(64), body, clientIp, nonce, secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, new TextEncoder().encode('{}'), clientIp, nonce, secret), false);
   assert.equal(await verifyPortfolioWorkerSignature(
     String(Math.floor(Date.now() / 1000) - 120),
     signature,
     body,
     clientIp,
+    nonce,
     secret,
   ), false);
-  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, 'wrong-secret-012345678901234567890'), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, nonce, 'wrong-secret-012345678901234567890'), false);
 });
 
 test('client IP rate-limit keys are salted and never expose the raw address', async () => {
@@ -152,4 +158,65 @@ test('client IP rate-limit keys are salted and never expose the raw address', as
   assert.equal(key.includes('203.0.113.7'), false);
   assert.notEqual(key, await portfolioClientRateLimitKey('different-test-salt-with-at-least-32-characters', '203.0.113.7'));
   await assert.rejects(() => portfolioClientRateLimitKey(salt, 'not-an-ip'));
+});
+
+
+test('Worker HMAC requires a valid nonce and binds it to the signature', async () => {
+  const secret = 'test-only-contact-proxy-secret-0123456789abcdef';
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const clientIp = '203.0.113.7';
+  const nonce = '123e4567-e89b-42d3-a456-426614174000';
+  const body = new TextEncoder().encode('{"name":"Synthetic visitor"}');
+  const digest = await crypto.subtle.digest('SHA-256', body);
+  const bodyHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signed = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(timestamp + '.' + clientIp + '.' + nonce + '.' + bodyHash));
+  const signature = Array.from(new Uint8Array(signed), byte => byte.toString(16).padStart(2, '0')).join('');
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, nonce, secret), true);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, '123e4567-e89b-42d3-a456-426614174001', secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, null, secret), false);
+  assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, 'not-a-uuid', secret), false);
+});
+
+test('pre-verification buckets are distinct from verified submission buckets', async () => {
+  const salt = 'test-only-rate-limit-salt-with-at-least-32-characters';
+  const verifyGlobal = await portfolioVerificationGlobalRateLimitKey(salt);
+  const submitGlobal = await portfolioGlobalRateLimitKey(salt);
+  const verifyIp = await portfolioVerificationClientRateLimitKey(salt, '203.0.113.7');
+  const submitIp = await portfolioClientRateLimitKey(salt, '203.0.113.7');
+  assert.notEqual(verifyGlobal, submitGlobal);
+  assert.notEqual(verifyIp, submitIp);
+  assert.match(verifyGlobal, /^[0-9a-f]{64}$/);
+  assert.match(verifyIp, /^[0-9a-f]{64}$/);
+});
+
+test('invalid Turnstile challenge does not consume submission quota', async () => {
+  let quotaCalls = 0;
+  const result = await runAfterSuccessfulTurnstile(
+    async () => false,
+    async () => { quotaCalls += 1; return true; },
+  );
+  assert.deepEqual(result, { verified: false });
+  assert.equal(quotaCalls, 0);
+});
+
+test('valid Turnstile challenge consumes submission quota exactly once', async () => {
+  let quotaCalls = 0;
+  const result = await runAfterSuccessfulTurnstile(
+    async () => true,
+    async () => { quotaCalls += 1; return 'allowed'; },
+  );
+  assert.deepEqual(result, { verified: true, result: 'allowed' });
+  assert.equal(quotaCalls, 1);
+});
+
+test('replay nonce hashing is salted, deterministic, and validates UUID input', async () => {
+  const salt = 'test-only-rate-limit-salt-with-at-least-32-characters';
+  const nonce = '123e4567-e89b-42d3-a456-426614174000';
+  const hash = await portfolioReplayNonceKey(salt, nonce);
+  assert.equal(hash, await portfolioReplayNonceKey(salt, nonce));
+  assert.match(hash, /^[0-9a-f]{64}$/);
+  assert.notEqual(hash, await portfolioReplayNonceKey('different-test-salt-with-at-least-32-characters', nonce));
+  await assert.rejects(() => portfolioReplayNonceKey(salt, 'not-a-uuid'));
+  await assert.rejects(() => portfolioReplayNonceKey('short', nonce));
 });
