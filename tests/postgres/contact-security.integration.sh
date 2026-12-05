@@ -123,7 +123,7 @@ if "${psql_base[@]}" -c "SET ROLE anon; SELECT public.check_portfolio_contact_ra
   exit 1
 fi
 
-# Global bucket semantics: one fixed bucket caps aggregate requests independent of email.
+# Verified-submission global bucket semantics: one fixed bucket caps aggregate accepted submissions independent of email.
 global_first=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit(repeat('d',64), 900, 2);")
 global_second=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit(repeat('d',64), 900, 2);")
 global_third=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit(repeat('d',64), 900, 2);")
