@@ -123,7 +123,7 @@ Deno.serve(async (request: Request) => {
     return respond(503, { error: 'Contact service is not fully configured yet.' }, origin);
   }
 
-  let requestHostname = '';
+  let requestHostname: string;
   try {
     requestHostname = new URL(origin).hostname.toLowerCase();
   } catch {
