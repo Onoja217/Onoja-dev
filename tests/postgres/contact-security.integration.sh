@@ -78,7 +78,10 @@ BEGIN
   END IF;
   IF has_table_privilege('anon', 'public.portfolio_contact_request_nonces', 'SELECT')
      OR has_table_privilege('anon', 'public.portfolio_contact_request_nonces', 'INSERT')
-     OR has_table_privilege('anon', 'public.portfolio_contact_request_nonces', 'DELETE') THEN
+     OR has_table_privilege('anon', 'public.portfolio_contact_request_nonces', 'DELETE')
+     OR has_table_privilege('authenticated', 'public.portfolio_contact_request_nonces', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.portfolio_contact_request_nonces', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.portfolio_contact_request_nonces', 'DELETE') THEN
     RAISE EXCEPTION 'anon unexpectedly has access to portfolio_contact_request_nonces';
   END IF;
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.portfolio_contact_rate_limits'::regclass) THEN
@@ -139,8 +142,8 @@ client_denied=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.
 }
 
 # Atomic replay protection: first use succeeds and duplicate use is rejected.
-nonce_first=$(${psql_base[@]} -qAt -c "SET ROLE service_role; SELECT public.consume_portfolio_contact_request_nonce(repeat('a',64));")
-nonce_second=$(${psql_base[@]} -qAt -c "SET ROLE service_role; SELECT public.consume_portfolio_contact_request_nonce(repeat('a',64));")
+nonce_first=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.consume_portfolio_contact_request_nonce(repeat('a',64));")
+nonce_second=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.consume_portfolio_contact_request_nonce(repeat('a',64));")
 [[ "$nonce_first" == "t" && "$nonce_second" == "f" ]] || {
   echo "ERROR: replay nonce was not accepted exactly once (first=$nonce_first second=$nonce_second)" >&2
   exit 1
@@ -149,7 +152,7 @@ nonce_second=$(${psql_base[@]} -qAt -c "SET ROLE service_role; SELECT public.con
 # Concurrent duplicate requests must have exactly one winner.
 nonce_results="$(mktemp)"
 for _ in $(seq 1 12); do
-  (${psql_base[@]} -qAt -c "SET ROLE service_role; SELECT public.consume_portfolio_contact_request_nonce(repeat('9',64));" >> "$nonce_results") &
+  ("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.consume_portfolio_contact_request_nonce(repeat('9',64));" >> "$nonce_results") &
 done
 wait
 nonce_lines=$(wc -l < "$nonce_results" | tr -d ' ')
@@ -164,7 +167,7 @@ rm -f "$nonce_results"
 # Expired rate-limit and replay rows are removed only by the separate maintenance function.
 "${psql_base[@]}" -c "SET ROLE service_role; INSERT INTO public.portfolio_contact_rate_limits(key_hash,window_started_at,request_count,updated_at) VALUES (repeat('e',64), now()-interval '25 hours', 1, now()-interval '25 hours'); INSERT INTO public.portfolio_contact_request_nonces(nonce_hash,expires_at) VALUES (repeat('b',64), now()-interval '1 minute');"
 deleted=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.cleanup_portfolio_contact_rate_limits();")
-[[ "$deleted" -ge 1 ]] || {
+[[ "$deleted" -ge 2 ]] || {
   echo "ERROR: scheduled cleanup function did not remove expired rows (deleted=$deleted)" >&2
   exit 1
 }
