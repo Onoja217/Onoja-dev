@@ -184,14 +184,6 @@ export async function portfolioClientRateLimitKey(
 }
 
 
-/** Distinct pre-verification buckets protect the Siteverify endpoint from floods. */
-export async function portfolioVerificationGlobalRateLimitKey(salt: string): Promise<string> {
-  if (!salt || salt.length < 32) throw new Error('Rate-limit salt is not configured');
-  const input = new TextEncoder().encode(salt + ':onoja_portfolio_contact:v1:turnstile_global:all');
-  const digest = await crypto.subtle.digest('SHA-256', input);
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-}
-
 export async function portfolioVerificationClientRateLimitKey(salt: string, clientIp: string): Promise<string> {
   if (!salt || salt.length < 32) throw new Error('Rate-limit salt is not configured');
   if (!clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) throw new Error('Client IP is invalid');
