@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS public.portfolio_contact_request_nonces (
 );
 ALTER TABLE public.portfolio_contact_request_nonces ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.portfolio_contact_request_nonces FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, DELETE ON TABLE public.portfolio_contact_request_nonces TO service_role;
+GRANT INSERT, DELETE ON TABLE public.portfolio_contact_request_nonces TO service_role;
 CREATE INDEX IF NOT EXISTS portfolio_contact_request_nonces_expires_at_idx
   ON public.portfolio_contact_request_nonces (expires_at);
 CREATE OR REPLACE FUNCTION public.consume_portfolio_contact_request_nonce(p_nonce_hash text)
