@@ -1,5 +1,8 @@
 name: Dependency Lockfile Remediation
 
+# This workflow produces a reviewable candidate artifact only.
+# It must never push or commit generated dependency files automatically.
+
 on:
   pull_request:
     branches: [security/portfolio-contact-p0-implementation]
@@ -9,19 +12,15 @@ permissions:
 
 jobs:
   verify:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Check out the PR head branch
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
-
-      - name: Reject fork-based automatic writes
-        run: |
-          test "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -48,7 +47,7 @@ jobs:
           npm test
           npm run build
 
-      - name: Upload verified manifest and lockfile
+      - name: Upload candidate manifest and lockfile for manual review
         uses: actions/upload-artifact@v4
         with:
           name: dependency-remediation-lockfile
@@ -57,44 +56,3 @@ jobs:
             package-lock.json
           if-no-files-found: error
           retention-days: 3
-
-  commit:
-    needs: verify
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Check out the PR head branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          fetch-depth: 0
-
-      - name: Download the verified candidate
-        uses: actions/download-artifact@v4
-        with:
-          name: dependency-remediation-lockfile
-          path: candidate
-
-      - name: Verify candidate manifest and lockfile without running project scripts
-        run: |
-          cmp package.json candidate/package.json
-          cp candidate/package-lock.json package-lock.json
-          npm ci --ignore-scripts
-          npm audit --audit-level=low
-
-      - name: Commit the verified lockfile to this PR branch
-        env:
-          BRANCH_NAME: ${{ github.event.pull_request.head.ref }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "Lockfile already matches the verified dependency tree."
-            exit 0
-          fi
-          git commit -m "fix(deps): commit audited dependency lockfile"
-          git push origin "HEAD:refs/heads/$BRANCH_NAME"
