@@ -5,6 +5,7 @@ import {
   portfolioVerificationClientRateLimitKey,
   portfolioVerificationGlobalRateLimitKey,
   portfolioReplayNonceKey,
+  runAfterSuccessfulTurnstile,
   portfolioRateLimitKey,
   parseBoundedJsonObject,
   readBoundedBody,
@@ -219,97 +220,97 @@ Deno.serve(async (request: Request) => {
     return respond(429, { error: 'Too many requests from this network. Please try again later.' }, origin);
   }
 
-  const challengeValid = await verifyPortfolioTurnstile(
-    turnstileToken,
-    turnstileSecret,
-    requestHostname,
-    TURNSTILE_ACTION,
+  const gated = await runAfterSuccessfulTurnstile(
+    () => verifyPortfolioTurnstile(turnstileToken, turnstileSecret, requestHostname, TURNSTILE_ACTION),
+    async (): Promise<Response | null> => {
+        // Atomically consume the signed nonce after Turnstile succeeds. A duplicate
+        // nonce is a replay and is rejected before database insertion or email delivery.
+        let replayNonceHash: string;
+        try {
+          replayNonceHash = await portfolioReplayNonceKey(rateLimitSalt, requestNonce ?? '');
+        } catch {
+          console.error('Contact replay nonce could not be hashed');
+          return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+        }
+        const { data: nonceAccepted, error: nonceError } = await db.rpc(
+          'consume_portfolio_contact_request_nonce',
+          { p_nonce_hash: replayNonceHash },
+        );
+        if (nonceError) {
+          console.error('Contact replay protection failed', { code: nonceError.code });
+          return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+        }
+        if (nonceAccepted !== true) {
+          return respond(409, { error: 'This contact request has already been processed.' }, origin);
+        }
+      
+        // These submission quotas are separate from pre-verification traffic controls.
+        let globalRateLimitKey: string;
+        try {
+          globalRateLimitKey = await portfolioGlobalRateLimitKey(rateLimitSalt);
+        } catch {
+          console.error('Contact global submission rate-limit key could not be created');
+          return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+        }
+        const { data: globallyAllowed, error: globalRateLimitError } = await db.rpc(
+          'check_portfolio_contact_rate_limit',
+          { p_key_hash: globalRateLimitKey, p_window_seconds: 900, p_max_requests: 60 },
+        );
+        if (globalRateLimitError) {
+          console.error('Contact global submission rate-limit check failed', { code: globalRateLimitError.code });
+          return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+        }
+        if (globallyAllowed !== true) {
+          return respond(429, { error: 'The contact service is temporarily busy. Please try again later.' }, origin);
+        }
+      
+        let clientRateLimitKey: string;
+        try {
+          if (!trustedClientIp) throw new Error('Missing signed client IP');
+          clientRateLimitKey = await portfolioClientRateLimitKey(rateLimitSalt, trustedClientIp);
+        } catch {
+          console.error('Contact client submission rate-limit key could not be created');
+          return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+        }
+        const { data: clientAllowed, error: clientRateLimitError } = await db.rpc(
+          'check_portfolio_contact_rate_limit',
+          { p_key_hash: clientRateLimitKey, p_window_seconds: 900, p_max_requests: 30 },
+        );
+        if (clientRateLimitError) {
+          console.error('Contact client submission rate-limit check failed', { code: clientRateLimitError.code });
+          return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+        }
+        if (clientAllowed !== true) {
+          return respond(429, { error: 'Too many submissions from this network. Please try again later.' }, origin);
+        }
+      
+        let rateLimitKey: string;
+        try {
+          rateLimitKey = await portfolioRateLimitKey(rateLimitSalt, email);
+        } catch {
+          console.error('Contact rate-limit key could not be created');
+          return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+        }
+      
+        const { data: allowed, error: rateLimitError } = await db.rpc('check_portfolio_contact_rate_limit', {
+          p_key_hash: rateLimitKey,
+          p_window_seconds: 900,
+          p_max_requests: 3,
+        });
+        if (rateLimitError) {
+          console.error('Contact rate-limit check failed', { code: rateLimitError.code });
+          return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+        }
+        if (allowed !== true) {
+          return respond(429, { error: 'Too many messages. Please try again later.' }, origin);
+        }
+      return null;
+    },
   );
-  if (!challengeValid) {
+  if (!gated.verified) {
     return respond(403, { error: 'Bot verification failed. Please complete the challenge again.' }, origin);
   }
-
-  // Atomically consume the signed nonce after Turnstile succeeds. A duplicate
-  // nonce is a replay and is rejected before database insertion or email delivery.
-  let replayNonceHash: string;
-  try {
-    replayNonceHash = await portfolioReplayNonceKey(rateLimitSalt, requestNonce ?? '');
-  } catch {
-    console.error('Contact replay nonce could not be hashed');
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  const { data: nonceAccepted, error: nonceError } = await db.rpc(
-    'consume_portfolio_contact_request_nonce',
-    { p_nonce_hash: replayNonceHash },
-  );
-  if (nonceError) {
-    console.error('Contact replay protection failed', { code: nonceError.code });
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  if (nonceAccepted !== true) {
-    return respond(409, { error: 'This contact request has already been processed.' }, origin);
-  }
-
-  // These submission quotas are separate from pre-verification traffic controls.
-  let globalRateLimitKey: string;
-  try {
-    globalRateLimitKey = await portfolioGlobalRateLimitKey(rateLimitSalt);
-  } catch {
-    console.error('Contact global submission rate-limit key could not be created');
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  const { data: globallyAllowed, error: globalRateLimitError } = await db.rpc(
-    'check_portfolio_contact_rate_limit',
-    { p_key_hash: globalRateLimitKey, p_window_seconds: 900, p_max_requests: 60 },
-  );
-  if (globalRateLimitError) {
-    console.error('Contact global submission rate-limit check failed', { code: globalRateLimitError.code });
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  if (globallyAllowed !== true) {
-    return respond(429, { error: 'The contact service is temporarily busy. Please try again later.' }, origin);
-  }
-
-  let clientRateLimitKey: string;
-  try {
-    if (!trustedClientIp) throw new Error('Missing signed client IP');
-    clientRateLimitKey = await portfolioClientRateLimitKey(rateLimitSalt, trustedClientIp);
-  } catch {
-    console.error('Contact client submission rate-limit key could not be created');
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  const { data: clientAllowed, error: clientRateLimitError } = await db.rpc(
-    'check_portfolio_contact_rate_limit',
-    { p_key_hash: clientRateLimitKey, p_window_seconds: 900, p_max_requests: 30 },
-  );
-  if (clientRateLimitError) {
-    console.error('Contact client submission rate-limit check failed', { code: clientRateLimitError.code });
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  if (clientAllowed !== true) {
-    return respond(429, { error: 'Too many submissions from this network. Please try again later.' }, origin);
-  }
-
-  let rateLimitKey: string;
-  try {
-    rateLimitKey = await portfolioRateLimitKey(rateLimitSalt, email);
-  } catch {
-    console.error('Contact rate-limit key could not be created');
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-
-  const { data: allowed, error: rateLimitError } = await db.rpc('check_portfolio_contact_rate_limit', {
-    p_key_hash: rateLimitKey,
-    p_window_seconds: 900,
-    p_max_requests: 3,
-  });
-  if (rateLimitError) {
-    console.error('Contact rate-limit check failed', { code: rateLimitError.code });
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  if (allowed !== true) {
-    return respond(429, { error: 'Too many messages. Please try again later.' }, origin);
-  }
+  if (gated.result) return gated.result;
 
   const { error: insertError } = await db
     .from('contact_messages')
