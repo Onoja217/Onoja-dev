@@ -62,17 +62,18 @@ export async function verifyPortfolioWorkerSignature(
   signature: string | null,
   body: Uint8Array,
   clientIp: string | null,
+  nonce: string | null,
   secret: string,
   nowMs = Date.now(),
 ): Promise<boolean> {
-  if (!timestamp || !/^\d{10}$/.test(timestamp) || !signature || !/^[0-9a-f]{64}$/.test(signature) || !secret || !clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) {
+  if (!timestamp || !/^\d{10}$/.test(timestamp) || !signature || !/^[0-9a-f]{64}$/.test(signature) || !secret || !clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp) || !nonce || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(nonce)) {
     return false;
   }
   const timestampMs = Number(timestamp) * 1000;
   if (!Number.isSafeInteger(timestampMs) || Math.abs(nowMs - timestampMs) > 60_000) return false;
   const digest = await crypto.subtle.digest('SHA-256', body);
   const bodyHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-  const canonical = new TextEncoder().encode(timestamp + '.' + clientIp + '.' + bodyHash);
+  const canonical = new TextEncoder().encode(timestamp + '.' + clientIp + '.' + nonce + '.' + bodyHash);
   const key = await crypto.subtle.importKey(
     'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'],
   );
@@ -180,4 +181,42 @@ export async function portfolioClientRateLimitKey(
   );
   const digest = await crypto.subtle.digest('SHA-256', input);
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+
+/** Distinct pre-verification buckets protect the Siteverify endpoint from floods. */
+export async function portfolioVerificationGlobalRateLimitKey(salt: string): Promise<string> {
+  if (!salt || salt.length < 32) throw new Error('Rate-limit salt is not configured');
+  const input = new TextEncoder().encode(salt + ':onoja_portfolio_contact:v1:turnstile_global:all');
+  const digest = await crypto.subtle.digest('SHA-256', input);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function portfolioVerificationClientRateLimitKey(salt: string, clientIp: string): Promise<string> {
+  if (!salt || salt.length < 32) throw new Error('Rate-limit salt is not configured');
+  if (!clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) throw new Error('Client IP is invalid');
+  const input = new TextEncoder().encode(salt + ':onoja_portfolio_contact:v1:turnstile_client_ip:' + clientIp.toLowerCase());
+  const digest = await crypto.subtle.digest('SHA-256', input);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Hash a signed UUID nonce before persisting it for atomic replay detection. */
+export async function portfolioReplayNonceKey(salt: string, nonce: string): Promise<string> {
+  if (!salt || salt.length < 32) throw new Error('Replay-protection salt is not configured');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(nonce)) {
+    throw new Error('Request nonce is invalid');
+  }
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(
+    salt + ':onoja_portfolio_contact:v1:nonce:' + nonce.toLowerCase(),
+  ));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Do not consume submission quotas unless Turnstile succeeds. */
+export async function runAfterSuccessfulTurnstile<T>(
+  verifyChallenge: () => Promise<boolean>,
+  consumeSubmissionLimits: () => Promise<T>,
+): Promise<{ verified: false } | { verified: true; result: T }> {
+  if (!await verifyChallenge()) return { verified: false };
+  return { verified: true, result: await consumeSubmissionLimits() };
 }
