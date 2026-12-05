@@ -3,7 +3,6 @@ import test from 'node:test';
 import {
   portfolioClientRateLimitKey,
   portfolioGlobalRateLimitKey,
-  portfolioVerificationGlobalRateLimitKey,
   portfolioVerificationClientRateLimitKey,
   portfolioReplayNonceKey,
   runAfterSuccessfulTurnstile,
@@ -178,15 +177,15 @@ test('Worker HMAC requires a valid nonce and binds it to the signature', async (
   assert.equal(await verifyPortfolioWorkerSignature(timestamp, signature, body, clientIp, 'not-a-uuid', secret), false);
 });
 
-test('pre-verification buckets are distinct from verified submission buckets', async () => {
+test('pre-verification client-IP buckets are isolated and distinct from submission buckets', async () => {
   const salt = 'test-only-rate-limit-salt-with-at-least-32-characters';
-  const verifyGlobal = await portfolioVerificationGlobalRateLimitKey(salt);
-  const submitGlobal = await portfolioGlobalRateLimitKey(salt);
   const verifyIp = await portfolioVerificationClientRateLimitKey(salt, '203.0.113.7');
+  const sameVerifyIp = await portfolioVerificationClientRateLimitKey(salt, '203.0.113.7');
+  const otherVerifyIp = await portfolioVerificationClientRateLimitKey(salt, '203.0.113.8');
   const submitIp = await portfolioClientRateLimitKey(salt, '203.0.113.7');
-  assert.notEqual(verifyGlobal, submitGlobal);
+  assert.equal(verifyIp, sameVerifyIp);
+  assert.notEqual(verifyIp, otherVerifyIp);
   assert.notEqual(verifyIp, submitIp);
-  assert.match(verifyGlobal, /^[0-9a-f]{64}$/);
   assert.match(verifyIp, /^[0-9a-f]{64}$/);
 });
 
