@@ -2,8 +2,13 @@ interface AssetFetcher {
   fetch(request: Request): Promise<Response>;
 }
 
+interface RateLimitBinding {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
 interface Env {
   ASSETS: AssetFetcher;
+  CONTACT_RATE_LIMITER: RateLimitBinding;
   SUPABASE_FUNCTION_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
   CONTACT_PROXY_HMAC_SECRET?: string;
@@ -118,14 +123,28 @@ export default {
       return json(503, 'Contact gateway is not configured');
     }
 
-    const body = await readBodyBounded(request);
-    if (!body) return json(413, 'Request body too large or unreadable');
-
     // Cloudflare overwrites CF-Connecting-IP at its edge. Never use X-Forwarded-For.
     const clientIp = request.headers.get('cf-connecting-ip');
     if (!clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) {
       return json(503, 'Trusted client identity is unavailable');
     }
+
+    // Apply an edge-local per-client burst limit before reading or forwarding the
+    // request. This is an approximate Cloudflare guard, not a strict global quota.
+    let edgeLimit: { success: boolean };
+    try {
+      edgeLimit = await env.CONTACT_RATE_LIMITER.limit({
+        key: 'portfolio-contact:' + clientIp.toLowerCase(),
+      });
+    } catch {
+      return json(503, 'Contact abuse protection is temporarily unavailable');
+    }
+    if (!edgeLimit.success) {
+      return json(429, 'Too many contact requests. Please try again shortly');
+    }
+
+    const body = await readBodyBounded(request);
+    if (!body) return json(413, 'Request body too large or unreadable');
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const nonce = crypto.randomUUID();
     const bodyBuffer = new ArrayBuffer(body.byteLength);
