@@ -11,7 +11,7 @@ The site presents selected engineering projects, technical skills, certification
 - Structured project, skill, and certification data
 - Accessible navigation and reduced-motion support
 - SEO and social-sharing metadata
-- Optional Supabase-backed contact form with direct-email fallback
+- Contact form routed through a same-origin Cloudflare Worker with signed Supabase Edge Function requests
 - GitHub Actions quality checks for linting, TypeScript, and production builds
 
 ## Requirements
@@ -27,16 +27,18 @@ cp .env.example .env.local
 npm run dev
 ```
 
-The public portfolio uses the Stonez Digital Supabase project for its contact form by default. The public URL and publishable key are safe for browser use; environment variables can override them for local or alternate deployments. The `contact_messages` table accepts public inserts only and does not expose submitted messages to anonymous or authenticated clients.
+The browser posts contact submissions to the same-origin `/api/contact` Worker route. The Worker signs a canonical HMAC-SHA-256 message containing the timestamp, Cloudflare-provided `CF-Connecting-IP`, a fresh UUID nonce, and the SHA-256 digest of the exact raw request body before forwarding to the Supabase `portfolio-contact-notification` Edge Function. The Edge Function rejects missing, forged, expired, or body-tampered signatures before parsing the submission. The signing secret exists only as a Cloudflare Worker secret and a Supabase Edge Function secret; never expose it to browser code. Direct public table inserts are revoked by the contact security migration.
 
 ## Environment variables
 
-Set these in your local `.env.local` file and in the deployment provider's environment settings when enabling the contact form:
+Set the public Turnstile site key in the frontend build environment. Set Worker variables and secrets in Cloudflare, and Edge Function secrets in Supabase; do not put server-only values in `.env.local` or browser-prefixed variables:
 
-- `VITE_SUPABASE_URL`: Optional override for the Supabase project URL (defaults to the configured Stonez Digital project).
-- `VITE_SUPABASE_ANON_KEY`: Optional override for the public publishable/anon key.
+- `SUPABASE_FUNCTION_URL`: Supabase project URL used by the Worker upstream (Worker variable).
+- `SUPABASE_PUBLISHABLE_KEY`: Supabase publishable key sent by the Worker as the gateway `apikey` (Worker variable; public key, not a service-role key).
+- `CONTACT_PROXY_HMAC_SECRET`: Server-only Cloudflare Worker secret; configure the same value in Supabase as `PORTFOLIO_CONTACT_WORKER_HMAC_SECRET`.
+- `VITE_TURNSTILE_SITE_KEY`: Public Cloudflare Turnstile site key. The secure contact form remains unavailable until this is configured.
 
-Never use a Supabase service-role key in this frontend project. Ensure the `contact_messages` table has appropriate Row Level Security policies and server-side validation before accepting public submissions.
+Never use a Supabase service-role key in the frontend or Cloudflare Worker. Configure `SUPABASE_FUNCTION_URL` (the Supabase project URL) and `SUPABASE_PUBLISHABLE_KEY` as Worker variables. Configure `CONTACT_PROXY_HMAC_SECRET` as a Cloudflare Worker secret and as the Supabase Edge Function secret `PORTFOLIO_CONTACT_WORKER_HMAC_SECRET`; use the same cryptographically random value of at least 32 bytes, generated independently for this environment. Configure the remaining Supabase Edge Function secrets separately: `TURNSTILE_SECRET_KEY`, `PORTFOLIO_CONTACT_RATE_LIMIT_SALT` (at least 32 random characters), `SUPABASE_SERVICE_ROLE_KEY`, and `RESEND_API_KEY`. Set `TURNSTILE_ALLOWED_HOSTNAMES` to exact approved hostnames and register them with the matching Turnstile widget. Do not add preview or localhost hostnames to production. The canonical signed message is `timestamp.clientIp.nonce.sha256(rawBody)`; the Worker never trusts `X-Forwarded-For`. The Edge Function accepts only signatures within a 60-second window and atomically consumes each signed nonce once. Before forwarding, the Worker applies an approximate edge-local limit of 5 requests per client IP per 60 seconds; Cloudflare's Workers Rate Limiting API is per location and eventually consistent, so this is an abuse/burst guard rather than a strict global quota. The Edge Function also applies a persistent signed client-IP pre-verification cap of 30 requests per 15 minutes. After successful Turnstile verification, the server applies a shared submission cap of 60 per 15 minutes, a signed client-IP submission cap of 30 per 15 minutes, and a per-email cap of 3 per 15 minutes. Client IPs are salted and hashed before storage. The Edge Function gateway has JWT verification disabled only because the application-level HMAC is mandatory and fail-closed; direct unsigned calls receive HTTP 401. Deploy the Worker and Edge Function only after configuring both matching secrets and the upstream variables. The migration removes direct public INSERT privileges and creates a server-role-only atomic limiter. Expired hashed keys are removed by the separate `cleanup_portfolio_contact_rate_limits()` function, not during user submissions; configure a scheduled service-role invocation at a bounded cadence (recommended hourly). The GitHub quality workflow tests the migration and concurrency behavior against a disposable PostgreSQL 17 service; this does not apply the migration to the live Supabase project.
 
 ## Quality checks
 

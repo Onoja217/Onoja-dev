@@ -1,9 +1,10 @@
 name: Portfolio Quality Checks
+# The npm test suite includes contact Worker and HMAC authentication regression coverage.
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, security/portfolio-contact-p0-implementation, security/portfolio-contact-review-remediation]
 
 permissions:
   contents: read
@@ -16,6 +17,20 @@ jobs:
   quality:
     name: Lint, typecheck, browser tests, and build
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: onoja_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d onoja_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -30,6 +45,32 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Enforce dependency vulnerability threshold
+        run: npm audit --audit-level=high
+
+      - name: Dependency vulnerability report
+        if: ${{ always() }}
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const report = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+            const counts = report.metadata?.vulnerabilities ?? {};
+            console.log("Dependency audit:", JSON.stringify(counts));
+            for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+              console.log(`${item.severity}: ${name} (direct=${item.isDirect}, range=${item.range}, fixAvailable=${JSON.stringify(item.fixAvailable)})`);
+            }
+          '
+
+      - name: Upload dependency vulnerability report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-dependency-audit
+          path: npm-audit.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Lint
         run: npm run lint
 
@@ -38,6 +79,15 @@ jobs:
 
       - name: Portfolio data regression tests
         run: npm test
+
+      - name: PostgreSQL 17 contact security integration tests
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: onoja_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: bash tests/postgres/contact-security.integration.sh
 
       - name: Production build
         run: npm run build

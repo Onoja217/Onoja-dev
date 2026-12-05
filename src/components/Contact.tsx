@@ -1,19 +1,78 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Mail, Github, Linkedin, Send, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useReveal } from '@/hooks/useReveal';
 import { profile } from '@/data/portfolio';
-import { supabase } from '@/lib/supabase';
 
 type Status = 'idle' | 'submitting' | 'success' | 'successNoNotification' | 'error';
+type TurnstileWidget = {
+  render: (container: HTMLElement, options: {
+    sitekey: string;
+    action: string;
+    callback: (token: string) => void;
+    'expired-callback': () => void;
+    'error-callback': () => void;
+  }) => string;
+  remove: (widgetId: string) => void;
+  reset: (widgetId: string) => void;
+};
+declare global {
+  interface Window { turnstile?: TurnstileWidget }
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_LENGTHS = { name: 100, email: 254, subject: 150, message: 5000 };
+const TURNSTILE_ACTION = 'portfolio_contact';
+const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? '';
 
 export function Contact() {
   const ref = useReveal<HTMLDivElement>();
+  const turnstileContainer = useRef<HTMLDivElement>(null);
+  const turnstileWidgetId = useRef<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!turnstileSiteKey || !turnstileContainer.current) return;
+    let cancelled = false;
+    let widgetId: string | null = null;
+    let script: HTMLScriptElement | null = null;
+
+    const renderWidget = () => {
+      if (cancelled || widgetId || !window.turnstile || !turnstileContainer.current) return;
+      widgetId = window.turnstile.render(turnstileContainer.current, {
+        sitekey: turnstileSiteKey,
+        action: TURNSTILE_ACTION,
+        callback: (token) => setTurnstileToken(token),
+        'expired-callback': () => setTurnstileToken(''),
+        'error-callback': () => setTurnstileToken(''),
+      });
+      turnstileWidgetId.current = widgetId;
+    };
+
+    if (window.turnstile) {
+      renderWidget();
+    } else {
+      script = document.querySelector<HTMLScriptElement>('script[data-portfolio-turnstile]');
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        script.defer = true;
+        script.dataset.portfolioTurnstile = 'true';
+      }
+      script.addEventListener('load', renderWidget, { once: true });
+      if (!document.head.contains(script)) document.head.appendChild(script);
+    }
+
+    return () => {
+      cancelled = true;
+      script?.removeEventListener('load', renderWidget);
+      if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
+      turnstileWidgetId.current = null;
+    };
+  }, []);
 
   const validate = (data: Record<string, string>) => {
     const next: Record<string, string> = {};
@@ -34,7 +93,6 @@ export function Contact() {
     const formData = new FormData(form);
     setStatus('idle');
 
-    // Silently discard submissions that fill the hidden honeypot field.
     if (String(formData.get('website') ?? '').trim()) {
       form.reset();
       setStatus('idle');
@@ -46,27 +104,35 @@ export function Contact() {
       email: String(formData.get('email') ?? '').trim(),
       subject: String(formData.get('subject') ?? '').trim(),
       message: String(formData.get('message') ?? '').trim(),
+      turnstileToken,
     };
 
     const validation = validate(data);
     setErrors(validation);
     if (Object.keys(validation).length > 0) return;
-
-    if (!supabase) {
+    if (!turnstileSiteKey || !turnstileToken) {
       setStatus('error');
       return;
     }
-
     setStatus('submitting');
     try {
-      const { data: result, error } = await supabase.functions.invoke('portfolio-contact-notification', { body: data });
-      if (error) throw error;
-      if (!result?.success) throw new Error('The contact request was not accepted.');
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      const result = await response.json() as { success?: boolean; notificationSent?: boolean };
+      if (!response.ok || !result.success) throw new Error('The contact request was not accepted.');
       setStatus(result.notificationSent === false ? 'successNoNotification' : 'success');
       setErrors({});
       form.reset();
     } catch {
       setStatus('error');
+    } finally {
+      setTurnstileToken('');
+      if (turnstileWidgetId.current && window.turnstile) {
+        window.turnstile.reset(turnstileWidgetId.current);
+      }
     }
   };
 
@@ -144,20 +210,20 @@ export function Contact() {
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
                 <div>
                   <p className="font-semibold">
-                    {supabase ? 'Something went wrong.' : 'The contact form is not configured yet.'}
+                    {!turnstileSiteKey
+                      ? 'The contact form verification is not configured yet.'
+                      : 'Something went wrong.'}
                   </p>
                   <p className="mt-0.5 text-error-600/80 dark:text-error-400/80">
-                    {supabase
-                      ? `Please try again, or email me directly at ${profile.email}.`
-                      : `Please email me directly at ${profile.email} while the form is being configured.`}
+                    Please try again, or email me directly at {profile.email}.
                   </p>
                 </div>
               </div>
             )}
 
-            {!supabase && (
+            {!turnstileSiteKey && (
               <p className="mb-5 rounded-lg border border-navy-200 bg-navy-50 p-3 text-sm text-navy-600 dark:border-navy-700 dark:bg-navy-900 dark:text-navy-300">
-                Direct email is available now. The form will accept messages after its Supabase connection is configured.
+                The secure form is awaiting verification setup. Please email me directly at {profile.email}.
               </p>
             )}
 
@@ -181,17 +247,16 @@ export function Contact() {
                 aria-invalid={Boolean(errors.message)}
                 aria-describedby={errors.message ? 'message-error' : undefined}
                 placeholder="Tell me about your project or opportunity..."
-                className={`w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 transition-colors focus:outline-none focus:ring-2 focus:ring-accent-500/40 dark:bg-navy-950 dark:text-navy-100 dark:placeholder:text-navy-600 ${
-                  errors.message ? 'border-error-500' : 'border-navy-200 dark:border-navy-700'
-                }`}
+                className={`w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 transition-colors focus:outline-none focus:ring-2 focus:ring-accent-500/40 dark:bg-navy-950 dark:text-navy-100 dark:placeholder:text-navy-600 ${errors.message ? 'border-error-500' : 'border-navy-200 dark:border-navy-700'}`}
               />
               {errors.message && <p id="message-error" className="mt-1.5 text-xs text-error-500">{errors.message}</p>}
               <p className="mt-1 text-right text-xs text-navy-400">Maximum 5,000 characters</p>
             </div>
 
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+            <div ref={turnstileContainer} className="mt-5 min-h-16" aria-label="Bot verification" />
 
-            <button type="submit" disabled={status === 'submitting' || !supabase} className="btn-primary mt-6 w-full justify-center sm:w-auto">
+            <button type="submit" disabled={status === 'submitting' || !turnstileSiteKey || !turnstileToken} className="btn-primary mt-6 w-full justify-center sm:w-auto">
               {status === 'submitting' ? (
                 <><Loader2 className="h-4 w-4 animate-spin" /> Sending...</>
               ) : (
@@ -231,9 +296,7 @@ function Field({ label, name, type = 'text', placeholder, error, maxLength, auto
         required
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${name}-error` : undefined}
-        className={`w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 transition-colors focus:outline-none focus:ring-2 focus:ring-accent-500/40 dark:bg-navy-950 dark:text-navy-100 dark:placeholder:text-navy-600 ${
-          error ? 'border-error-500' : 'border-navy-200 dark:border-navy-700'
-        }`}
+        className={`w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 transition-colors focus:outline-none focus:ring-2 focus:ring-accent-500/40 dark:bg-navy-950 dark:text-navy-100 dark:placeholder:text-navy-600 ${error ? 'border-error-500' : 'border-navy-200 dark:border-navy-700'}`}
       />
       {error && <p id={`${name}-error`} className="mt-1.5 text-xs text-error-500">{error}</p>}
     </div>
