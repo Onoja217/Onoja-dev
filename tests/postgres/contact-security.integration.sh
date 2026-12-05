@@ -73,6 +73,9 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'public.consume_portfolio_contact_request_nonce(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot consume contact request nonces';
   END IF;
+  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = 'public.consume_portfolio_contact_request_nonce(text)'::regprocedure) THEN
+    RAISE EXCEPTION 'nonce consumption RPC must execute with restricted definer privileges';
+  END IF;
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.portfolio_contact_request_nonces'::regclass) THEN
     RAISE EXCEPTION 'portfolio_contact_request_nonces must have RLS enabled';
   END IF;
