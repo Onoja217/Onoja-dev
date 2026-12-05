@@ -3,7 +3,6 @@ import {
   portfolioClientRateLimitKey,
   portfolioGlobalRateLimitKey,
   portfolioVerificationClientRateLimitKey,
-  portfolioVerificationGlobalRateLimitKey,
   portfolioReplayNonceKey,
   runAfterSuccessfulTurnstile,
   portfolioRateLimitKey,
@@ -169,31 +168,8 @@ Deno.serve(async (request: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // Dedicated pre-verification buckets bound Siteverify traffic. They are separate
-  // from the legitimate-submission quotas consumed only after successful verification.
-  let verificationGlobalRateLimitKey: string;
-  try {
-    verificationGlobalRateLimitKey = await portfolioVerificationGlobalRateLimitKey(rateLimitSalt);
-  } catch {
-    console.error('Contact global rate-limit key could not be created');
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  const { data: globallyAllowed, error: globalRateLimitError } = await db.rpc(
-    'check_portfolio_contact_rate_limit',
-    {
-      p_key_hash: verificationGlobalRateLimitKey,
-      p_window_seconds: 900,
-      p_max_requests: 60,
-    },
-  );
-  if (globalRateLimitError) {
-    console.error('Contact global rate-limit check failed', { code: globalRateLimitError.code });
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  if (globallyAllowed !== true) {
-    return respond(429, { error: 'The contact service is temporarily busy. Please try again later.' }, origin);
-  }
-
+  // Persistent per-client-IP pre-verification limits are supplemented by the
+  // Worker's edge-local burst guard before this function is reached.
   // The IP claim is accepted only because it is included in the Worker HMAC.
   // Hash it before persistence; never store the raw client address.
   let verificationClientRateLimitKey: string;
