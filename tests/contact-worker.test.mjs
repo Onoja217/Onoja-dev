@@ -47,12 +47,15 @@ test('Worker signs the exact request body and forwards only to the configured Su
     assert.equal(headers.get('origin'), 'https://onoja.is-a.dev');
     assert.equal(headers.get('apikey'), 'sb_publishable_test_key');
     assert.equal(headers.get('x-portfolio-client-ip'), clientIp);
+    const nonce = headers.get('x-portfolio-worker-nonce');
+    assert.match(nonce ?? '', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
     const rawBody = new TextEncoder().encode(body);
     assert.equal(await verifyPortfolioWorkerSignature(
       headers.get('x-portfolio-worker-timestamp'),
       headers.get('x-portfolio-worker-signature'),
       rawBody,
       clientIp,
+      nonce,
       secret,
     ), true);
     assert.deepEqual(await response.json(), { success: true, notificationSent: true });
