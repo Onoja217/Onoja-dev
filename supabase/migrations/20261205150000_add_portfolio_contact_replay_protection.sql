@@ -28,8 +28,12 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.consume_portfolio_contact_request_nonce(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.consume_portfolio_contact_request_nonce(text) TO service_role;
+-- This maintenance RPC is callable only by service_role. SECURITY DEFINER lets
+-- it delete from both protected tables without granting broad table privileges
+-- to the caller; the fixed search_path and schema-qualified relations prevent
+-- object-shadowing attacks.
 CREATE OR REPLACE FUNCTION public.cleanup_portfolio_contact_rate_limits()
-RETURNS integer LANGUAGE plpgsql SECURITY INVOKER
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $cleanup$
 DECLARE v_deleted_limits integer; v_deleted_nonces integer;
