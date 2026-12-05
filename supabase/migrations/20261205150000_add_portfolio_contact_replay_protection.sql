@@ -11,7 +11,7 @@ GRANT INSERT, DELETE ON TABLE public.portfolio_contact_request_nonces TO service
 CREATE INDEX IF NOT EXISTS portfolio_contact_request_nonces_expires_at_idx
   ON public.portfolio_contact_request_nonces (expires_at);
 CREATE OR REPLACE FUNCTION public.consume_portfolio_contact_request_nonce(p_nonce_hash text)
-RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $function$
 DECLARE v_inserted integer;
