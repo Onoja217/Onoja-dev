@@ -137,7 +137,32 @@ export function ProjectDetailPage() {
             <p>{project.caseStudy.architecture}</p>
           </CaseStudyBlock>
 
-          {project.caseStudy.architectureSteps && project.caseStudy.architectureSteps.length > 0 && (
+          {project.caseStudy.architectureFlows && project.caseStudy.architectureFlows.length > 0 ? (
+            <CaseStudyBlock icon={GitBranch} title="System architecture flows">
+              <div className="space-y-6">
+                {project.caseStudy.architectureFlows.map((flow) => (
+                  <div key={flow.title}>
+                    <h3 className="mb-3 text-sm font-semibold text-navy-900 dark:text-navy-100">{flow.title}</h3>
+                    <ol className="space-y-2" aria-label={flow.title}>
+                      {flow.steps.map((step, index) => (
+                        <li key={step}>
+                          <div className="flex items-start gap-3 rounded-lg border border-navy-200 bg-navy-50/70 p-3 dark:border-navy-700 dark:bg-navy-950/50">
+                            <span className="font-mono text-xs font-semibold text-accent-700 dark:text-accent-400">
+                              {String(index + 1).padStart(2, '0')}
+                            </span>
+                            <span className="text-sm leading-6 text-navy-700 dark:text-navy-200">{step}</span>
+                          </div>
+                          {index < flow.steps.length - 1 && (
+                            <ArrowDown className="mx-auto my-1 h-4 w-4 text-navy-400" aria-hidden="true" />
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+            </CaseStudyBlock>
+          ) : project.caseStudy.architectureSteps && project.caseStudy.architectureSteps.length > 0 ? (
             <CaseStudyBlock icon={GitBranch} title="System architecture flow">
               <ol className="space-y-2" aria-label="System architecture layers">
                 {project.caseStudy.architectureSteps.map((step, index) => (
@@ -155,7 +180,7 @@ export function ProjectDetailPage() {
                 ))}
               </ol>
             </CaseStudyBlock>
-          )}
+          ) : null}
 
           {project.caseStudy.technicalDecisions && project.caseStudy.technicalDecisions.length > 0 && (
             <CaseStudyBlock icon={ListChecks} title="Technical decisions">
@@ -182,6 +207,23 @@ export function ProjectDetailPage() {
                   <li key={item} className="flex items-start gap-2.5">
                     <ListChecks className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" />
                     <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {project.caseStudy.qualityEvidenceLinks && project.caseStudy.qualityEvidenceLinks.length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {project.caseStudy.qualityEvidenceLinks.map((item) => (
+                  <li key={item.url}>
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-accent-700 underline underline-offset-4 hover:text-accent-600 dark:text-accent-400"
+                    >
+                      {item.label}
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
                   </li>
                 ))}
               </ul>
