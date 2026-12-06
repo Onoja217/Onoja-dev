@@ -71,8 +71,10 @@ export type Project = {
     role: string[];
     architecture: string;
     architectureSteps?: string[];
+    architectureFlows?: { title: string; steps: string[] }[];
     technicalDecisions?: string[];
     qualityEvidence?: string[];
+    qualityEvidenceLinks?: { label: string; url: string }[];
     challenges: string;
     testing: string;
   };
@@ -120,7 +122,7 @@ export const projects: Project[] = [
     description:
       'A school management application designed to support educational administration, user roles, student enrollment, attendance, assessments, academic results, and related school workflows.',
     status: 'pilot-validation',
-    technologies: ['Go 1.25', 'Gin', 'GORM', 'PostgreSQL', 'Next.js 16', 'React 19', 'TypeScript', 'Cloudflare Workers', 'Render'],
+    technologies: ['Go 1.26 build toolchain', 'Gin', 'GORM', 'PostgreSQL', 'Next.js 16', 'React 19', 'TypeScript', 'Cloudflare Workers', 'Render'],
     repository: 'https://github.com/Stonez-Digital/user-management-app',
     cover: 'school-management',
     caseStudy: {
@@ -139,10 +141,10 @@ export const projects: Project[] = [
         'Testing functionality and preparing the platform for pilot validation.',
       ],
       architecture:
-        'A Next.js 16 / React 19 frontend on Cloudflare Workers communicates over HTTPS with a Go 1.25 / Gin API on Render. The API applies JWT authentication, school-context middleware and role/permission checks, then routes work through controller, service and repository layers. GORM and versioned migrations manage PostgreSQL persistence; SQLite is also used for local/test workflows.',
+        'A Next.js 16 / React 19 frontend on Cloudflare Workers communicates over HTTPS with a Gin API deployed on Render and built with the Go 1.26 toolchain. The API applies JWT authentication, server-derived school context and role/permission checks, then routes work through controller, service and repository layers. GORM and versioned migrations manage PostgreSQL persistence; SQLite is also used for local/test workflows.',
       architectureSteps: [
         'Next.js 16 / React 19 web frontend on Cloudflare Workers',
-        'HTTPS requests to the Go 1.25 / Gin API hosted on Render',
+        'HTTPS requests to the Gin API hosted on Render (built with the Go 1.26 toolchain)',
         'JWT authentication, authenticated school context, and role/permission middleware',
         'Controller → service → repository application layers using GORM',
         'PostgreSQL persistence with versioned migrations and tenant-aware relationships',
@@ -154,10 +156,16 @@ export const projects: Project[] = [
         'Use ordered, additive schema migrations and keep SQLite available for local and test workflows.',
       ],
       qualityEvidence: [
-        'Repository documentation describes tenant-isolation checks across student, academic, finance, guardian, and portal workflows.',
-        'Documented integrity controls cover role/profile consistency, guardian relationship lifecycle, and financial operations.',
-        'The documented CI and QA workflow includes Go tests, backend checks, frontend checks, security checks, and production-oriented QA.',
-        'The project is in production hardening and pilot-readiness; this case study does not claim a completed school-wide rollout.',
+        'A focused school-content service test checks school-scoped reads and rejects cross-school gallery writes.',
+        'Finance service tests cover cross-school fee/invoice access, enrollment ownership, duplicate payment references, and overpayments.',
+        'The Go CI workflow runs go test ./... with Go 1.26.x and a PostgreSQL 16 test service.',
+        'The quality programme documents audit scope and explicitly distinguishes planned coverage from completed acceptance; the platform remains in pilot-readiness validation.',
+      ],
+      qualityEvidenceLinks: [
+        { label: 'School content tenant-isolation test', url: 'https://github.com/Stonez-Digital/user-management-app/blob/main/internal/service/school_content_service_test.go' },
+        { label: 'Finance integrity and school-isolation tests', url: 'https://github.com/Stonez-Digital/user-management-app/blob/main/internal/service/finance_service_test.go' },
+        { label: 'Go CI workflow (Go 1.26.x, PostgreSQL 16, go test ./...)', url: 'https://github.com/Stonez-Digital/user-management-app/blob/main/.github/workflows/go-test.yml' },
+        { label: 'Platform-wide quality and reliability programme', url: 'https://github.com/Stonez-Digital/user-management-app/blob/main/docs/platform-quality-program.md' },
       ],
       challenges:
         'Maintaining correct school-level data boundaries across student, academic, finance, guardian, and portal workflows while keeping each role limited to the actions it should perform. The platform remains in pilot-readiness validation rather than being presented as a completed school rollout.',
@@ -263,13 +271,26 @@ export const projects: Project[] = [
         'Reviewing security, access controls, and production readiness as the platform evolves.',
       ],
       architecture:
-        'A React 18 / TypeScript / Vite frontend serves public service, quote and contact pages alongside a protected staff dashboard. Public enquiries pass through a same-origin Cloudflare Pages Function that validates origin, Turnstile, request size and rate limits before using server-side Supabase access. Supabase provides authentication, PostgreSQL data and Storage; a protected Supabase Edge Function validates staff authorization and sends proposal PDFs through Resend.',
-      architectureSteps: [
-        'React 18 / TypeScript / Vite frontend for public pages and staff dashboard',
-        'Same-origin Cloudflare Pages Function for public enquiry submissions',
-        'Origin checks, Turnstile verification, bounded request parsing, and rate limiting',
-        'Supabase Auth, PostgreSQL data, and Storage for enquiry attachments and proposal PDFs',
-        'Admin-authorized Supabase Edge Function sends proposal email and PDF through Resend',
+        'The React 18 / TypeScript / Vite frontend serves public pages and a protected staff dashboard. Public enquiries and staff-triggered proposal delivery are separate workflows: enquiries use a same-origin Cloudflare Pages Function and server-side Supabase access, while proposal delivery uses an admin-authorized Supabase Edge Function and Resend.',
+      architectureFlows: [
+        {
+          title: 'Public enquiry flow',
+          steps: [
+            'Customer submits an enquiry through the React 18 / TypeScript / Vite frontend',
+            'Same-origin Cloudflare Pages Function receives the public submission',
+            'Origin checks, Turnstile verification, bounded request parsing, and rate limiting',
+            'Server-side Supabase access stores enquiry data in PostgreSQL and attachments in Storage',
+          ],
+        },
+        {
+          title: 'Proposal delivery flow',
+          steps: [
+            'Authenticated staff member initiates proposal delivery from the protected dashboard',
+            'Supabase Edge Function verifies the user session and admin_users membership',
+            'Function validates proposal details and retrieves the PDF from Supabase Storage',
+            'Resend delivers the proposal email with the validated PDF attachment',
+          ],
+        },
       ],
       technicalDecisions: [
         'Route public enquiries through a same-origin server function instead of exposing privileged database credentials in the browser.',
