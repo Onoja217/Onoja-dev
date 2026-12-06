@@ -264,7 +264,9 @@ test('contact form shows field validation errors without submitting a message', 
   await page.goto('/');
   const contact = page.locator('#contact');
   const form = contact.locator('form');
-  await form.getByRole('button', { name: 'Send Message' }).click();
+  // The secure submit button stays disabled until Turnstile is configured and a token is issued.
+  // requestSubmit exercises the form's client-side validation handler without bypassing that UI gate.
+  await form.evaluate((element) => element.requestSubmit());
 
   await expect(contact.getByText('Please enter your name.')).toBeVisible();
   await expect(contact.getByText('Please enter a valid email address.')).toBeVisible();
