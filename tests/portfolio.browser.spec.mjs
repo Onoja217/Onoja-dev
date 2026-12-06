@@ -47,7 +47,7 @@ test('school management and Fresh Culture case studies show architecture and evi
   await expect(page.getByRole('link', { name: 'School content tenant-isolation test' })).toHaveAttribute('href', 'https://github.com/Stonez-Digital/user-management-app/blob/main/internal/service/school_content_service_test.go');
   await expect(page.getByRole('link', { name: /Go CI workflow/ })).toHaveAttribute('href', 'https://github.com/Stonez-Digital/user-management-app/blob/main/.github/workflows/go-test.yml');
   await expect(page.getByText(/Derive school context from the authenticated user/)).toBeVisible();
-  await expect(page.getByText(/tenant-isolation checks across student, academic, finance/)).toBeVisible();
+  await expect(page.getByText(/A focused school-content service test checks school-scoped reads/)).toBeVisible();
 
   await page.goto('/projects/fresh-culture-enterprises');
   await expect(page.getByRole('heading', { name: 'System architecture flows' })).toBeVisible();
