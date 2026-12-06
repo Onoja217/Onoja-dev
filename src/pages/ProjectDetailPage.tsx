@@ -1,8 +1,11 @@
 import { Link, useParams } from '@/lib/router';
 import {
   ArrowLeft,
+  ArrowDown,
   ExternalLink,
   Github,
+  GitBranch,
+  ListChecks,
   Target,
   Crosshair,
   UserCog,
@@ -134,12 +137,97 @@ export function ProjectDetailPage() {
             <p>{project.caseStudy.architecture}</p>
           </CaseStudyBlock>
 
+          {project.caseStudy.architectureFlows && project.caseStudy.architectureFlows.length > 0 ? (
+            <CaseStudyBlock icon={GitBranch} title="System architecture flows">
+              <div className="space-y-6">
+                {project.caseStudy.architectureFlows.map((flow) => (
+                  <div key={flow.title}>
+                    <h3 className="mb-3 text-sm font-semibold text-navy-900 dark:text-navy-100">{flow.title}</h3>
+                    <ol className="space-y-2" aria-label={flow.title}>
+                      {flow.steps.map((step, index) => (
+                        <li key={step}>
+                          <div className="flex items-start gap-3 rounded-lg border border-navy-200 bg-navy-50/70 p-3 dark:border-navy-700 dark:bg-navy-950/50">
+                            <span className="font-mono text-xs font-semibold text-accent-700 dark:text-accent-400">
+                              {String(index + 1).padStart(2, '0')}
+                            </span>
+                            <span className="text-sm leading-6 text-navy-700 dark:text-navy-200">{step}</span>
+                          </div>
+                          {index < flow.steps.length - 1 && (
+                            <ArrowDown className="mx-auto my-1 h-4 w-4 text-navy-400" aria-hidden="true" />
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+            </CaseStudyBlock>
+          ) : project.caseStudy.architectureSteps && project.caseStudy.architectureSteps.length > 0 ? (
+            <CaseStudyBlock icon={GitBranch} title="System architecture flow">
+              <ol className="space-y-2" aria-label="System architecture layers">
+                {project.caseStudy.architectureSteps.map((step, index) => (
+                  <li key={step}>
+                    <div className="flex items-start gap-3 rounded-lg border border-navy-200 bg-navy-50/70 p-3 dark:border-navy-700 dark:bg-navy-950/50">
+                      <span className="font-mono text-xs font-semibold text-accent-700 dark:text-accent-400">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <span className="text-sm leading-6 text-navy-700 dark:text-navy-200">{step}</span>
+                    </div>
+                    {index < project.caseStudy.architectureSteps!.length - 1 && (
+                      <ArrowDown className="mx-auto my-1 h-4 w-4 text-navy-400" aria-hidden="true" />
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </CaseStudyBlock>
+          ) : null}
+
+          {project.caseStudy.technicalDecisions && project.caseStudy.technicalDecisions.length > 0 && (
+            <CaseStudyBlock icon={ListChecks} title="Technical decisions">
+              <ul className="space-y-2">
+                {project.caseStudy.technicalDecisions.map((decision) => (
+                  <li key={decision} className="flex items-start gap-2.5">
+                    <CircleDot className="mt-1 h-3.5 w-3.5 shrink-0 text-accent-500" />
+                    <span>{decision}</span>
+                  </li>
+                ))}
+              </ul>
+            </CaseStudyBlock>
+          )}
+
           <CaseStudyBlock icon={AlertTriangle} title="Challenges & resolutions">
             <p>{project.caseStudy.challenges}</p>
           </CaseStudyBlock>
 
           <CaseStudyBlock icon={FlaskConical} title="Testing, security & quality">
             <p>{project.caseStudy.testing}</p>
+            {project.caseStudy.qualityEvidence && project.caseStudy.qualityEvidence.length > 0 && (
+              <ul className="mt-4 space-y-2 border-t border-navy-100 pt-4 dark:border-navy-800">
+                {project.caseStudy.qualityEvidence.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <ListChecks className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {project.caseStudy.qualityEvidenceLinks && project.caseStudy.qualityEvidenceLinks.length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {project.caseStudy.qualityEvidenceLinks.map((item) => (
+                  <li key={item.url}>
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-accent-700 underline underline-offset-4 hover:text-accent-600 dark:text-accent-400"
+                    >
+                      {item.label}
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
           </CaseStudyBlock>
         </div>
 
