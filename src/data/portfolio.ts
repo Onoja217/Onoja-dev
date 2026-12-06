@@ -278,14 +278,14 @@ export const projects: Project[] = [
         'Store proposal documents in Supabase Storage and validate PDF type and size before attaching them to email.',
       ],
       qualityEvidence: [
-        'Automated enquiry tests cover origin restrictions, preview-host fail-closed behavior, oversized streamed bodies, missing secrets, honeypot handling, malformed fields, Turnstile, rate limiting, and attachment validation.',
+        'Automated enquiry tests use mocked fetch responses to cover origin restrictions, preview-host fail-closed behavior, oversized streamed bodies, missing secrets, honeypot handling, malformed fields, Turnstile, rate limiting, and attachment validation; they verify handler behavior, not live Supabase or Turnstile integration.',
         'The proposal Edge Function validates the authenticated user and admin membership, checks proposal fields, escapes HTML, and retrieves the PDF from Storage.',
         'The website is live; repository scripts provide TypeScript/build checks and focused security tests.',
       ],
       challenges:
         'The key engineering challenge is to keep quote requests simple for customers while protecting personal information, uploaded files, and staff-only operations. Public service content and private administration must remain clearly separated as the platform grows.',
       testing:
-        'The public website is live, and release validation has confirmed the core customer-enquiry workflow, protected staff review, and email notification delivery. Automated TypeScript and production-build checks support the release. Further business operations features and ongoing improvements remain outside the scope of this live release.',
+        'The public website is live. Source review confirms that customer-enquiry handling and the protected proposal-email path are implemented, but the inspected automated enquiry tests use mocked external-service responses; they do not establish live Supabase persistence or successful Resend delivery. Production backend delivery was not independently verified in this review. Further business operations features and ongoing improvements remain outside the scope of this live release.',
     },
   },
 ];
