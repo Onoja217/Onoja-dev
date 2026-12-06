@@ -80,6 +80,18 @@ jobs:
       - name: Portfolio data regression tests
         run: npm test
 
+      - name: Disposable hosted signed-request replay integration
+        env:
+          CONTACT_REPLAY_TEST_URL: ${{ secrets.CONTACT_REPLAY_TEST_URL }}
+          CONTACT_REPLAY_TEST_PUBLISHABLE_KEY: ${{ secrets.CONTACT_REPLAY_TEST_PUBLISHABLE_KEY }}
+          CONTACT_REPLAY_TEST_HMAC_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_HMAC_SECRET }}
+        run: |
+          if [ -z "$CONTACT_REPLAY_TEST_URL" ] || [ -z "$CONTACT_REPLAY_TEST_PUBLISHABLE_KEY" ] || [ -z "$CONTACT_REPLAY_TEST_HMAC_SECRET" ]; then
+            echo "::notice::Hosted replay test skipped; disposable-only GitHub secrets are not configured."
+          else
+            npm run test:contact-replay
+          fi
+
       - name: PostgreSQL 17 contact security integration tests
         env:
           PGHOST: 127.0.0.1
