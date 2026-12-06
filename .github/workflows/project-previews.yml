@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
   id-token: write
@@ -69,6 +70,7 @@ jobs:
           retention-days: 14
 
       - name: Create or update screenshot refresh pull request
+        id: screenshot-pr
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -82,3 +84,24 @@ jobs:
             - Captured by the scheduled/on-demand preview workflow.
             - Screenshot artifact is attached to the workflow run.
             - Changes are submitted through a pull request to preserve the main branch rules.
+
+      - name: Dispatch quality checks for the screenshot PR
+        if: steps.screenshot-pr.outputs.pull-request-number != ''
+        uses: actions/github-script@v7
+        env:
+          EXPECTED_HEAD_SHA: ${{ steps.screenshot-pr.outputs.pull-request-head-sha }}
+        with:
+          script: |
+            const sha = process.env.EXPECTED_HEAD_SHA;
+            if (!sha || !/^[0-9a-f]{40}$/i.test(sha)) {
+              core.setFailed('Screenshot PR head SHA is missing or invalid.');
+              return;
+            }
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'quality.yml',
+              ref: 'automation/refresh-project-previews',
+              inputs: { expected_sha: sha }
+            });
+            core.info(`Dispatched portfolio quality checks for ${sha}`);
