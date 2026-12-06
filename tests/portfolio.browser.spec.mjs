@@ -242,6 +242,7 @@ test('browser pages load without JavaScript exceptions or console errors', async
     '/',
     '/projects/aije',
     '/projects/school-management-platform',
+    '/projects/fresh-culture-enterprises',
     '/projects/career-care-center',
     '/projects/stonez-digital-platform',
   ]) {
@@ -292,6 +293,7 @@ test('capture desktop and mobile visual-audit screenshots for the homepage and e
   const projects = [
     ['aije', 'AIJE'],
     ['school-management-platform', 'School Management Platform'],
+    ['fresh-culture-enterprises', 'Fresh Culture Enterprises'],
     ['career-care-center', 'Career Care Center'],
     ['stonez-digital-platform', 'Stonez Digital Platform'],
   ];
