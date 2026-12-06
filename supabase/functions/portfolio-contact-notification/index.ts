@@ -107,6 +107,40 @@ Deno.serve(async (request: Request) => {
   if (!origin || !allowedOrigins.has(origin)) {
     return respond(403, { error: 'Origin not allowed' }, origin);
   }
+
+  // Consume every authenticated request nonce before parsing or taking any
+  // early-return path (including the honeypot). This makes a captured signed
+  // HTTP request one-time-use even when it does not reach Turnstile.
+  const url = Deno.env.get('SUPABASE_URL');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const rateLimitSalt = Deno.env.get('PORTFOLIO_CONTACT_RATE_LIMIT_SALT');
+  if (!url || !serviceKey || !rateLimitSalt || rateLimitSalt.length < 32) {
+    console.error('Contact replay protection is not configured');
+    return respond(503, { error: 'Contact service is not fully configured yet.' }, origin);
+  }
+  const db = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  let replayNonceHash: string;
+  try {
+    replayNonceHash = await portfolioReplayNonceKey(rateLimitSalt, requestNonce ?? '');
+  } catch {
+    console.error('Contact replay nonce could not be hashed');
+    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+  }
+  const { data: nonceAccepted, error: nonceError } = await db.rpc(
+    'consume_portfolio_contact_request_nonce',
+    { p_nonce_hash: replayNonceHash },
+  );
+  if (nonceError) {
+    console.error('Contact replay protection failed', { code: nonceError.code });
+    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+  }
+  if (nonceAccepted !== true) {
+    return respond(409, { error: 'This contact request has already been processed.' }, origin);
+  }
+
   const parsedBody = parseBoundedJsonObject(rawBody.value);
   if (!parsedBody.ok) {
     return respond(parsedBody.status, { error: parsedBody.error }, origin);
@@ -136,11 +170,8 @@ Deno.serve(async (request: Request) => {
     }, origin);
   }
 
-  const url = Deno.env.get('SUPABASE_URL');
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const resendKey = Deno.env.get('RESEND_API_KEY');
   const turnstileSecret = Deno.env.get('TURNSTILE_SECRET_KEY');
-  const rateLimitSalt = Deno.env.get('PORTFOLIO_CONTACT_RATE_LIMIT_SALT');
   const allowedTurnstileHostnames = new Set(
     (Deno.env.get('TURNSTILE_ALLOWED_HOSTNAMES') ?? 'onoja.is-a.dev')
       .split(',')
@@ -148,8 +179,7 @@ Deno.serve(async (request: Request) => {
       .filter(Boolean),
   );
 
-  if (!url || !serviceKey || !resendKey || !turnstileSecret ||
-      !rateLimitSalt || rateLimitSalt.length < 32) {
+  if (!resendKey || !turnstileSecret) {
     console.error('Contact notification is missing required server configuration');
     return respond(503, { error: 'Contact service is not fully configured yet.' }, origin);
   }
@@ -163,10 +193,6 @@ Deno.serve(async (request: Request) => {
   if (!allowedTurnstileHostnames.has(requestHostname)) {
     return respond(403, { error: 'Contact verification is not configured for this hostname.' }, origin);
   }
-
-  const db = createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
   // Persistent per-client-IP pre-verification limits are supplemented by the
   // Worker's edge-local burst guard before this function is reached.
@@ -199,27 +225,7 @@ Deno.serve(async (request: Request) => {
   const gated = await runAfterSuccessfulTurnstile(
     () => verifyPortfolioTurnstile(turnstileToken, turnstileSecret, requestHostname, TURNSTILE_ACTION),
     async (): Promise<Response | null> => {
-        // Atomically consume the signed nonce after Turnstile succeeds. A duplicate
-        // nonce is a replay and is rejected before database insertion or email delivery.
-        let replayNonceHash: string;
-        try {
-          replayNonceHash = await portfolioReplayNonceKey(rateLimitSalt, requestNonce ?? '');
-        } catch {
-          console.error('Contact replay nonce could not be hashed');
-          return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-        }
-        const { data: nonceAccepted, error: nonceError } = await db.rpc(
-          'consume_portfolio_contact_request_nonce',
-          { p_nonce_hash: replayNonceHash },
-        );
-        if (nonceError) {
-          console.error('Contact replay protection failed', { code: nonceError.code });
-          return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-        }
-        if (nonceAccepted !== true) {
-          return respond(409, { error: 'This contact request has already been processed.' }, origin);
-        }
-      
+
         // These submission quotas are separate from pre-verification traffic controls.
         let globalRateLimitKey: string;
         try {
