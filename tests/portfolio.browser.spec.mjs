@@ -43,13 +43,19 @@ test('school management and Fresh Culture case studies show architecture and evi
   await expect(page.getByRole('heading', { name: 'System architecture flow' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Technical decisions' })).toBeVisible();
   await expect(page.getByText('Next.js 16 / React 19 web frontend on Cloudflare Workers', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Go 1.26 toolchain/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'School content tenant-isolation test' })).toHaveAttribute('href', 'https://github.com/Stonez-Digital/user-management-app/blob/main/internal/service/school_content_service_test.go');
+  await expect(page.getByRole('link', { name: /Go CI workflow/ })).toHaveAttribute('href', 'https://github.com/Stonez-Digital/user-management-app/blob/main/.github/workflows/go-test.yml');
   await expect(page.getByText(/Derive school context from the authenticated user/)).toBeVisible();
   await expect(page.getByText(/tenant-isolation checks across student, academic, finance/)).toBeVisible();
 
   await page.goto('/projects/fresh-culture-enterprises');
-  await expect(page.getByRole('heading', { name: 'System architecture flow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'System architecture flows' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Public enquiry flow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Proposal delivery flow' })).toBeVisible();
+  await expect(page.getByText('Same-origin Cloudflare Pages Function receives the public submission', { exact: true })).toBeVisible();
+  await expect(page.getByText('Supabase Edge Function verifies the user session and admin_users membership', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Technical decisions' })).toBeVisible();
-  await expect(page.getByText('Same-origin Cloudflare Pages Function for public enquiry submissions', { exact: true })).toBeVisible();
   await expect(page.getByText(/Verify Turnstile server-side/)).toBeVisible();
   await expect(page.getByText(/oversized streamed bodies/)).toBeVisible();
 });
