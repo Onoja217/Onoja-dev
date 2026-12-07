@@ -5,6 +5,7 @@ import { useReveal } from '@/hooks/useReveal';
 import { profile } from '@/data/portfolio';
 
 type Status = 'idle' | 'submitting' | 'success' | 'successNoNotification' | 'error';
+type TurnstileState = 'loading' | 'ready' | 'error';
 type TurnstileWidget = {
   render: (container: HTMLElement, options: {
     sitekey: string;
@@ -30,6 +31,8 @@ export function Contact() {
   const turnstileContainer = useRef<HTMLDivElement>(null);
   const turnstileWidgetId = useRef<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileState, setTurnstileState] = useState<TurnstileState>('loading');
+  const [turnstileRetry, setTurnstileRetry] = useState(0);
   const [status, setStatus] = useState<Status>('idle');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -38,19 +41,42 @@ export function Contact() {
     let cancelled = false;
     let widgetId: string | null = null;
     let script: HTMLScriptElement | null = null;
+    let loadTimeout: number | undefined;
+
+    const clearLoadTimeout = () => {
+      if (loadTimeout !== undefined) window.clearTimeout(loadTimeout);
+      loadTimeout = undefined;
+    };
+
+    const fail = () => {
+      if (cancelled) return;
+      clearLoadTimeout();
+      setTurnstileToken('');
+      setTurnstileState('error');
+    };
 
     const renderWidget = () => {
       if (cancelled || widgetId || !window.turnstile || !turnstileContainer.current) return;
-      widgetId = window.turnstile.render(turnstileContainer.current, {
-        sitekey: turnstileSiteKey,
-        action: TURNSTILE_ACTION,
-        callback: (token) => setTurnstileToken(token),
-        'expired-callback': () => setTurnstileToken(''),
-        'error-callback': () => setTurnstileToken(''),
-      });
-      turnstileWidgetId.current = widgetId;
+      try {
+        widgetId = window.turnstile.render(turnstileContainer.current, {
+          sitekey: turnstileSiteKey,
+          action: TURNSTILE_ACTION,
+          callback: (token) => {
+            setTurnstileToken(token);
+            setTurnstileState('ready');
+          },
+          'expired-callback': () => setTurnstileToken(''),
+          'error-callback': fail,
+        });
+        turnstileWidgetId.current = widgetId;
+        setTurnstileState('ready');
+        clearLoadTimeout();
+      } catch {
+        fail();
+      }
     };
 
+    setTurnstileState('loading');
     if (window.turnstile) {
       renderWidget();
     } else {
@@ -62,17 +88,28 @@ export function Contact() {
         script.defer = true;
         script.dataset.portfolioTurnstile = 'true';
       }
-      script.addEventListener('load', renderWidget, { once: true });
+      script.addEventListener('load', renderWidget);
+      script.addEventListener('error', fail, { once: true });
       if (!document.head.contains(script)) document.head.appendChild(script);
+      loadTimeout = window.setTimeout(fail, 15_000);
     }
 
     return () => {
       cancelled = true;
+      clearLoadTimeout();
       script?.removeEventListener('load', renderWidget);
+      script?.removeEventListener('error', fail);
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
       turnstileWidgetId.current = null;
     };
-  }, []);
+  }, [turnstileRetry]);
+
+  const retryTurnstile = () => {
+    setTurnstileToken('');
+    setStatus('idle');
+    document.querySelector('script[data-portfolio-turnstile]')?.remove();
+    setTurnstileRetry((attempt) => attempt + 1);
+  };
 
   const validate = (data: Record<string, string>) => {
     const next: Record<string, string> = {};
@@ -255,6 +292,22 @@ export function Contact() {
 
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
             <div ref={turnstileContainer} className="mt-5 min-h-16" aria-label="Bot verification" />
+            {turnstileSiteKey && turnstileState === 'loading' && (
+              <p role="status" className="mt-2 text-sm text-navy-500 dark:text-navy-400">
+                Loading secure bot verification…
+              </p>
+            )}
+            {turnstileSiteKey && turnstileState === 'error' && (
+              <div role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-error-500/30 bg-error-500/10 p-4 text-sm text-error-600 dark:text-error-400">
+                <p className="font-semibold">Secure verification could not load.</p>
+                <p className="mt-1">
+                  Check your connection and allow challenges.cloudflare.com, then retry. You can also email me directly at {profile.email}.
+                </p>
+                <button type="button" onClick={retryTurnstile} className="mt-3 rounded-md border border-current px-3 py-1.5 font-semibold">
+                  Retry verification
+                </button>
+              </div>
+            )}
 
             <button type="submit" disabled={status === 'submitting' || !turnstileSiteKey || !turnstileToken} className="btn-primary mt-6 w-full justify-center sm:w-auto">
               {status === 'submitting' ? (
