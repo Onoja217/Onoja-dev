@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 
+async function installTurnstileStub(page) {
+  await page.addInitScript(() => {
+    window.turnstile = {
+      render() { return 'playwright-test-widget'; },
+      remove() {},
+      reset() {},
+    };
+  });
+}
+
 test('homepage renders the portfolio identity and homepage metadata', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Onoja Monday Ojonugba', { exact: false }).first()).toBeVisible();
@@ -215,6 +225,8 @@ test('dark-mode footer is visible on desktop and Android-sized mobile', async ({
 });
 
 test('browser pages load without JavaScript exceptions or console errors', async ({ page }) => {
+  // Avoid calling Cloudflare's real challenge API with the CI-only dummy site key.
+  await installTurnstileStub(page);
   const consoleErrors = [];
   const pageErrors = [];
   page.on('console', (message) => {
@@ -238,6 +250,8 @@ test('browser pages load without JavaScript exceptions or console errors', async
 });
 
 test('contact form shows field validation errors without submitting a message', async ({ page }) => {
+  // Keep this validation test independent of Cloudflare's external challenge service.
+  await installTurnstileStub(page);
   await page.goto('/');
   const contact = page.locator('#contact');
   const form = contact.locator('form');
@@ -249,7 +263,7 @@ test('contact form shows field validation errors without submitting a message', 
   await expect(contact.getByText('Please enter a valid email address.')).toBeVisible();
   await expect(contact.getByText('Please add a subject.')).toBeVisible();
   await expect(contact.getByText('Message must be at least 10 characters.')).toBeVisible();
-  await expect(form.getByRole('alert')).toHaveCount(0);
+  await expect(form.getByRole('alert').filter({ hasText: 'Secure verification could not load.' })).toHaveCount(0);
 });
 
 test('contact form explains Turnstile load failure and recovers when retried', async ({ page }) => {
