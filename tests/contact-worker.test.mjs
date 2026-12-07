@@ -65,6 +65,70 @@ test('Worker signs the exact request body and forwards only to the configured Su
   }
 });
 
+
+test('Worker permits HTTP only for explicitly enabled loopback development requests', async () => {
+  const originalFetch = globalThis.fetch;
+  let forwardedUrl = '';
+  globalThis.fetch = async (input) => {
+    forwardedUrl = String(input);
+    return new Response(JSON.stringify({ success: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  try {
+    const response = await worker.fetch(new Request('http://localhost:5173/api/contact', {
+      method: 'POST',
+      headers: {
+        Origin: 'http://localhost:5173',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ website: 'local-honeypot-test' }),
+    }), {
+      ASSETS: { fetch: async () => new Response('asset') },
+      CONTACT_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      CONTACT_LOCAL_DEV: 'true',
+      SUPABASE_FUNCTION_URL: 'https://disposable-project.supabase.co',
+      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_disposable_test_key',
+      CONTACT_PROXY_HMAC_SECRET: secret,
+    });
+    assert.equal(response.status, 200);
+    assert.equal(forwardedUrl, 'https://disposable-project.supabase.co/functions/v1/portfolio-contact-notification');
+    assert.equal(await response.json().then(result => result.success), true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Worker does not permit localhost HTTP when local development mode is disabled', async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    return new Response('unexpected');
+  };
+  try {
+    const response = await worker.fetch(new Request('http://localhost:5173/api/contact', {
+      method: 'POST',
+      headers: {
+        Origin: 'http://localhost:5173',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    }), {
+      ASSETS: { fetch: async () => new Response('asset') },
+      CONTACT_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      SUPABASE_FUNCTION_URL: 'https://disposable-project.supabase.co',
+      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_disposable_test_key',
+      CONTACT_PROXY_HMAC_SECRET: secret,
+    });
+    assert.equal(response.status, 403);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('Worker rejects a forged cross-origin request before contacting Supabase', async () => {
   const originalFetch = globalThis.fetch;
   let called = false;
