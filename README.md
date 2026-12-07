@@ -21,13 +21,44 @@ The site presents selected engineering projects, technical skills, certification
 
 ## Local development
 
-```bash
-npm ci
-cp .env.example .env.local
-npm run dev
-```
+The contact API is handled by the same Cloudflare Worker code used in production. Vite proxies only `/api/contact` to a local Wrangler Worker; it does not call Supabase directly or bypass HMAC authentication.
 
-The browser posts contact submissions to the same-origin `/api/contact` Worker route. The Worker signs a canonical HMAC-SHA-256 message containing the timestamp, Cloudflare-provided `CF-Connecting-IP`, a fresh UUID nonce, and the SHA-256 digest of the exact raw request body before forwarding to the Supabase `portfolio-contact-notification` Edge Function. The Edge Function rejects missing, forged, expired, or body-tampered signatures before parsing the submission. The signing secret exists only as a Cloudflare Worker secret and a Supabase Edge Function secret; never expose it to browser code. Direct public table inserts are revoked by the contact security migration.
+1. Install dependencies and build the static assets once (Wrangler's configured assets directory is `dist`):
+
+   ```bash
+   npm ci
+   npm run build
+   ```
+
+2. Copy the public frontend example and configure a public Turnstile test site key if you want to exercise the visible form:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+3. Copy `.dev.vars.example` to `.dev.vars` and fill it only with values from the disposable contact-test Supabase project. Use its project URL, publishable key, and the matching test-only HMAC secret. Never use production values:
+
+   ```bash
+   cp .dev.vars.example .dev.vars
+   ```
+
+4. Start the local Worker in one terminal:
+
+   ```bash
+   npm run dev:worker
+   ```
+
+5. Start Vite in a second terminal:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open the Vite URL (normally `http://localhost:5173`). Vite forwards `/api/contact` to the Worker at `http://127.0.0.1:8787`.
+
+The Worker accepts local HTTP only when `CONTACT_LOCAL_DEV=true` is loaded from the untracked `.dev.vars` file, the request hostname is loopback (`localhost`, `127.0.0.1`, or `::1`), and the Origin exactly matches the local request origin. In this mode only, a missing Cloudflare client-IP header is replaced with `127.0.0.1`. Hosted requests remain HTTPS-only, must use an approved production hostname, and must carry Cloudflare's `CF-Connecting-IP`; `X-Forwarded-For` is never trusted. Wrangler simulates the rate-limit binding locally. The local flag is not present in `wrangler.jsonc` or production Worker configuration.
+
+Use only the disposable Supabase project and test-only HMAC secret in `.dev.vars`. The Worker still signs the timestamp, client IP, fresh UUID nonce, and SHA-256 digest of the exact raw body; the Edge Function still verifies HMAC and atomically consumes the nonce. Do not use real contact details or production credentials during local testing. The `.dev.vars` file is ignored by Git.
 
 ## Environment variables
 
