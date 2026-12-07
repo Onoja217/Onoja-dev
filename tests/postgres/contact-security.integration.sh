@@ -205,4 +205,17 @@ if [[ "$line_count" != "12" || "$allowed_count" != "3" || "$denied_count" != "9"
   exit 1
 fi
 
+# Verify the deployable scheduler when pg_cron is available (Supabase hosted DB).
+cron_available=$("${psql_base[@]}" -qAt -c "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_available_extensions WHERE name = 'pg_cron');")
+if [[ "$cron_available" == "t" ]]; then
+  scheduled_jobs=$("${psql_base[@]}" -qAt -c "SELECT count(*) FROM cron.job WHERE jobname = 'onoja-portfolio-contact-cleanup' AND schedule = '*/5 * * * *' AND command = 'SELECT public.cleanup_portfolio_contact_rate_limits();' AND active;")
+  [[ "$scheduled_jobs" == "1" ]] || {
+    echo "ERROR: expected exactly one active five-minute portfolio cleanup cron job (found=$scheduled_jobs)" >&2
+    exit 1
+  }
+  echo "PASS: pg_cron has one active five-minute portfolio contact cleanup job"
+else
+  echo "NOTICE: pg_cron is unavailable in generic PostgreSQL CI; verify the hosted Supabase cron job separately"
+fi
+
 echo "PASS: contact write boundary, server-only RPCs, replay nonce one-time use and concurrency, scheduled cleanup, rate-limit reset"
