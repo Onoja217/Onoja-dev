@@ -1,0 +1,6 @@
+# Local-only Worker configuration. Copy this file to .dev.vars.
+# Use the disposable contact-test Supabase project only.
+CONTACT_LOCAL_DEV=true
+SUPABASE_FUNCTION_URL=https://<disposable-project-ref>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_replace_with_disposable_project_key
+CONTACT_PROXY_HMAC_SECRET=replace_with_disposable_test_hmac_secret
