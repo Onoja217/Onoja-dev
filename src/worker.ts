@@ -12,6 +12,7 @@ interface Env {
   SUPABASE_FUNCTION_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
   CONTACT_PROXY_HMAC_SECRET?: string;
+  CONTACT_LOCAL_DEV?: string;
 }
 
 const ALLOWED_HOSTNAMES = new Set([
