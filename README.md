@@ -54,7 +54,15 @@ The contact API is handled by the same Cloudflare Worker code used in production
    npm run dev
    ```
 
-   Open the Vite URL (normally `http://localhost:5173`). Vite forwards `/api/contact` to the Worker at `http://127.0.0.1:8787`.
+   Open the Vite URL at `http://localhost:5173`. The port is pinned because the disposable Edge Function already allowlists this local Origin. Vite forwards `/api/contact` to the Worker at `http://127.0.0.1:8787`.
+
+For a side-effect-free local route smoke test, send a honeypot request (the Edge Function consumes the signed nonce, then returns success without Turnstile verification, contact persistence, or email delivery):
+
+```powershell
+Invoke-RestMethod -Uri 'http://localhost:5173/api/contact' -Method Post -Headers @{ Origin = 'http://localhost:5173' } -ContentType 'application/json' -Body '{"website":"local-smoke-test"}'
+```
+
+To exercise a real local Turnstile challenge, use a Turnstile test site key in `.env.local` and configure the matching test secret plus `TURNSTILE_ALLOWED_HOSTNAMES=localhost` in the disposable Supabase project only. Never add localhost to production Turnstile hostnames.
 
 The Worker accepts local HTTP only when `CONTACT_LOCAL_DEV=true` is loaded from the untracked `.dev.vars` file, the request hostname is loopback (`localhost`, `127.0.0.1`, or `::1`), and the Origin exactly matches the local request origin. In this mode only, a missing Cloudflare client-IP header is replaced with `127.0.0.1`. Hosted requests remain HTTPS-only, must use an approved production hostname, and must carry Cloudflare's `CF-Connecting-IP`; `X-Forwarded-For` is never trusted. Wrangler simulates the rate-limit binding locally. The local flag is not present in `wrangler.jsonc` or production Worker configuration.
 
