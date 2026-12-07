@@ -14,13 +14,25 @@ test('homepage renders the portfolio identity and homepage metadata', async ({ p
   await page.goto('/');
   await expect(page.getByText('Onoja Monday Ojonugba', { exact: false }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: /I build software that solves real-world problems/i })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Explore my work/i })).toBeVisible();
+  await expect(page.getByRole('link', { name: /View projects/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practical work. Thoughtful engineering.' })).toBeVisible();
+  await expect(page.getByText('Backend systems & APIs', { exact: true })).toBeVisible();
   await expect(page).toHaveTitle('Onoja Monday Ojonugba | Software Engineer');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     'content',
     /software engineering projects, Go, TypeScript, Python/i,
   );
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', /\/$/);
+});
+
+test('resume presents verified professional experience and education without invented dates', async ({ page }) => {
+  await page.goto('/');
+  const resume = page.locator('#resume');
+  await expect(resume.getByRole('heading', { name: 'Experience & education' })).toBeVisible();
+  await expect(resume.getByRole('heading', { name: 'Founder & Software Developer' })).toBeVisible();
+  await expect(resume.getByText('Stonez Digital', { exact: true })).toBeVisible();
+  await expect(resume.getByRole('heading', { name: 'National Certificate in Education (NCE)' })).toBeVisible();
+  await expect(resume.getByText('Institution and completion date: to be confirmed.')).toBeVisible();
 });
 
 test('AI credential fallback label is consistent in certifications and resume sections', async ({ page }) => {
@@ -46,6 +58,28 @@ test('direct project URL renders the AIJE case study and project metadata', asyn
     'content',
     /community-focused technology project/i,
   );
+});
+
+test('school management and Fresh Culture case studies show architecture and evidence', async ({ page }) => {
+  await page.goto('/projects/school-management-platform');
+  await expect(page.getByRole('heading', { name: 'System architecture flow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Technical decisions' })).toBeVisible();
+  await expect(page.getByText('Next.js 16 / React 19 web frontend on Cloudflare Workers', { exact: true })).toBeVisible();
+  await expect(page.getByText('HTTPS requests to the Gin API hosted on Render (built with the Go 1.26 toolchain)', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'School content tenant-isolation test' })).toHaveAttribute('href', 'https://github.com/Stonez-Digital/user-management-app/blob/main/internal/service/school_content_service_test.go');
+  await expect(page.getByRole('link', { name: /Go CI workflow/ })).toHaveAttribute('href', 'https://github.com/Stonez-Digital/user-management-app/blob/main/.github/workflows/go-test.yml');
+  await expect(page.getByText(/Derive school context from the authenticated user/)).toBeVisible();
+  await expect(page.getByText(/A focused school-content service test checks school-scoped reads/)).toBeVisible();
+
+  await page.goto('/projects/fresh-culture-enterprises');
+  await expect(page.getByRole('heading', { name: 'System architecture flows' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Public enquiry flow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Proposal delivery flow' })).toBeVisible();
+  await expect(page.getByText('Same-origin Cloudflare Pages Function receives the public submission', { exact: true })).toBeVisible();
+  await expect(page.getByText('Supabase Edge Function verifies the user session and admin_users membership', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Technical decisions' })).toBeVisible();
+  await expect(page.getByText(/Verify Turnstile server-side/)).toBeVisible();
+  await expect(page.getByText(/oversized streamed bodies/)).toBeVisible();
 });
 
 test('unknown project slug shows the not-found page and metadata', async ({ page }) => {
@@ -238,6 +272,7 @@ test('browser pages load without JavaScript exceptions or console errors', async
     '/',
     '/projects/aije',
     '/projects/school-management-platform',
+    '/projects/fresh-culture-enterprises',
     '/projects/career-care-center',
     '/projects/stonez-digital-platform',
   ]) {
@@ -330,6 +365,7 @@ test('capture desktop and mobile visual-audit screenshots for the homepage and e
   const projects = [
     ['aije', 'AIJE'],
     ['school-management-platform', 'School Management Platform'],
+    ['fresh-culture-enterprises', 'Fresh Culture Enterprises'],
     ['career-care-center', 'Career Care Center'],
     ['stonez-digital-platform', 'Stonez Digital Platform'],
   ];

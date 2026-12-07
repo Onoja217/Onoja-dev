@@ -5,6 +5,12 @@ on:
   pull_request:
   push:
     branches: [main, security/portfolio-contact-p0-implementation, security/portfolio-contact-review-remediation]
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact screenshot PR commit to validate
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -35,6 +41,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Verify dispatched commit identity
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          test -n "$EXPECTED_SHA"
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

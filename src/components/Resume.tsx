@@ -7,6 +7,7 @@ import {
   Database,
   FileDown,
   FileText,
+  GraduationCap,
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
@@ -116,6 +117,54 @@ export function Resume() {
                     <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-navy-400 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-600" />
                   </a>
                 ))}
+              </div>
+            </section>
+
+            <section className="card-surface p-6 sm:p-7" aria-labelledby="resume-background">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-600/10 text-accent-600 dark:text-accent-400">
+                  <BriefcaseBusiness className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 id="resume-background" className="font-semibold text-navy-900 dark:text-navy-50">
+                    Experience & education
+                  </h3>
+                  <p className="mt-0.5 text-sm text-navy-500 dark:text-navy-400">
+                    Professional work and academic background
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <article className="rounded-xl border border-navy-100 p-4 dark:border-navy-800">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-700 dark:text-accent-400">
+                    Professional experience
+                  </p>
+                  <h4 className="mt-2 font-semibold text-navy-900 dark:text-navy-50">
+                    Founder & Software Developer
+                  </h4>
+                  <p className="mt-1 text-sm text-navy-600 dark:text-navy-300">
+                    Stonez Digital
+                  </p>
+                  <p className="mt-3 text-sm leading-6 text-navy-500 dark:text-navy-400">
+                    Building software and digital solutions through an independent digital services business.
+                  </p>
+                </article>
+
+                <article className="rounded-xl border border-navy-100 p-4 dark:border-navy-800">
+                  <div className="flex items-center gap-2 text-accent-700 dark:text-accent-400">
+                    <GraduationCap className="h-4 w-4" />
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em]">
+                      Education
+                    </p>
+                  </div>
+                  <h4 className="mt-2 font-semibold text-navy-900 dark:text-navy-50">
+                    National Certificate in Education (NCE)
+                  </h4>
+                  <p className="mt-1 text-sm leading-6 text-navy-500 dark:text-navy-400">
+                    Institution and completion date: to be confirmed.
+                  </p>
+                </article>
               </div>
             </section>
 
