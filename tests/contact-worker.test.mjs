@@ -66,6 +66,47 @@ test('Worker signs the exact request body and forwards only to the configured Su
 });
 
 
+
+test('Vite proxies the same-origin contact route to the local Worker without rewriting the Origin host', async () => {
+  const config = await import('../vite.config.ts');
+  assert.equal(config.default.server.port, 5173);
+  assert.equal(config.default.server.strictPort, true);
+  assert.deepEqual(config.default.server.proxy['/api/contact'], {
+    target: 'http://127.0.0.1:8787',
+    changeOrigin: false,
+  });
+});
+
+test('local development mode remains restricted to loopback hosts and same-origin requests', async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    return new Response('unexpected');
+  };
+  try {
+    const response = await worker.fetch(new Request('http://attacker.example/api/contact', {
+      method: 'POST',
+      headers: {
+        Origin: 'http://attacker.example',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    }), {
+      ASSETS: { fetch: async () => new Response('asset') },
+      CONTACT_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      CONTACT_LOCAL_DEV: 'true',
+      SUPABASE_FUNCTION_URL: 'https://disposable-project.supabase.co',
+      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_disposable_test_key',
+      CONTACT_PROXY_HMAC_SECRET: secret,
+    });
+    assert.equal(response.status, 403);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('Worker permits HTTP only for explicitly enabled loopback development requests', async () => {
   const originalFetch = globalThis.fetch;
   let forwardedUrl = '';
