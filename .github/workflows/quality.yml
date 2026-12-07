@@ -102,6 +102,9 @@ jobs:
         run: bash tests/postgres/contact-security.integration.sh
 
       - name: Production build
+        # A dummy site key enables deterministic, intercepted Turnstile browser tests only.
+        env:
+          VITE_TURNSTILE_SITE_KEY: playwright-test-site-key
         run: npm run build
 
       - name: Install pinned Playwright test runner
