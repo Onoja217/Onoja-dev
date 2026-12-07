@@ -18,6 +18,7 @@ const ALLOWED_HOSTNAMES = new Set([
   'onoja.is-a.dev',
   'onoja-dev-portfolio.pages.dev',
 ]);
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1']);
 const MAX_BODY_BYTES = 8192;
 
 async function hex(bytes: ArrayBuffer): Promise<string> {
@@ -95,11 +96,18 @@ export default {
     if (request.method !== 'POST') return json(405, 'Method not allowed');
 
     const origin = request.headers.get('origin');
-    if (
-      incomingUrl.protocol !== 'https:' ||
-      !ALLOWED_HOSTNAMES.has(incomingUrl.hostname) ||
-      origin !== incomingUrl.origin
-    ) {
+    // Local HTTP is permitted only when explicitly enabled in an untracked
+    // .dev.vars file and only for loopback hostnames. Production remains HTTPS-only.
+    const localDevRequest =
+      env.CONTACT_LOCAL_DEV === 'true' &&
+      incomingUrl.protocol === 'http:' &&
+      LOCAL_HOSTNAMES.has(incomingUrl.hostname) &&
+      origin === incomingUrl.origin;
+    const productionRequest =
+      incomingUrl.protocol === 'https:' &&
+      ALLOWED_HOSTNAMES.has(incomingUrl.hostname) &&
+      origin === incomingUrl.origin;
+    if (!localDevRequest && !productionRequest) {
       return json(403, 'Origin not allowed');
     }
     if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
@@ -124,7 +132,10 @@ export default {
     }
 
     // Cloudflare overwrites CF-Connecting-IP at its edge. Never use X-Forwarded-For.
-    const clientIp = request.headers.get('cf-connecting-ip');
+    // A loopback identity is permitted only for the explicitly enabled local
+    // development origin above; hosted requests must carry Cloudflare's header.
+    const clientIp =
+      request.headers.get('cf-connecting-ip') ?? (localDevRequest ? '127.0.0.1' : null);
     if (!clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) {
       return json(503, 'Trusted client identity is unavailable');
     }
