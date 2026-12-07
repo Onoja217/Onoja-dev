@@ -252,6 +252,44 @@ test('contact form shows field validation errors without submitting a message', 
   await expect(form.getByRole('alert')).toHaveCount(0);
 });
 
+test('contact form explains Turnstile load failure and recovers when retried', async ({ page }) => {
+  let scriptRequests = 0;
+  await page.route('https://challenges.cloudflare.com/turnstile/**', async (route) => {
+    scriptRequests += 1;
+    if (scriptRequests === 1) {
+      await route.abort();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: `window.turnstile = {
+        render(container, options) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = 'Complete test verification';
+          button.addEventListener('click', () => options.callback('test-turnstile-token'));
+          container.append(button);
+          return 'test-widget';
+        },
+        remove() {},
+        reset() {},
+      };`,
+    });
+  });
+
+  await page.goto('/');
+  const contact = page.locator('#contact');
+  await expect(contact.getByRole('alert').filter({ hasText: 'Secure verification could not load.' })).toBeVisible();
+  await expect(contact.getByRole('button', { name: 'Retry verification' })).toBeVisible();
+
+  await contact.getByRole('button', { name: 'Retry verification' }).click();
+  await expect(contact.getByRole('button', { name: 'Complete test verification' })).toBeVisible();
+  await contact.getByRole('button', { name: 'Complete test verification' }).click();
+  await expect(contact.getByRole('button', { name: 'Send Message' })).toBeEnabled();
+  expect(scriptRequests).toBe(2);
+});
+
 test('CV download is available from the hero and resume sections and serves a real PDF', async ({ page, request, baseURL }) => {
   await page.goto('/');
   const cvLinks = page.getByRole('link', { name: 'Download CV' });
