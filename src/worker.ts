@@ -13,6 +13,7 @@ interface Env {
   SUPABASE_PUBLISHABLE_KEY?: string;
   CONTACT_PROXY_HMAC_SECRET?: string;
   CONTACT_LOCAL_DEV?: string;
+  CONTACT_TEST_OBSERVABILITY_SECRET?: string;
 }
 
 const ALLOWED_HOSTNAMES = new Set([
@@ -165,6 +166,11 @@ export default {
     target.pathname = '/functions/v1/portfolio-contact-notification';
     target.search = '';
 
+    const testObservabilityRequest =
+      localDevRequest &&
+      !!env.CONTACT_TEST_OBSERVABILITY_SECRET &&
+      request.headers.get('x-contact-test-observability') === env.CONTACT_TEST_OBSERVABILITY_SECRET;
+
     let upstream: Response;
     try {
       upstream = await fetch(target, {
@@ -177,8 +183,8 @@ export default {
           'x-portfolio-worker-signature': signature,
           'x-portfolio-worker-nonce': nonce,
           'x-portfolio-client-ip': clientIp,
-          ...(localDevRequest && request.headers.get('x-contact-test-observability') === secret
-            ? { 'x-contact-test-observability': secret }
+          ...(testObservabilityRequest
+            ? { 'x-contact-test-observability': env.CONTACT_TEST_OBSERVABILITY_SECRET! }
             : {}),
         },
         body: bodyBuffer,
@@ -195,14 +201,15 @@ export default {
     });
     const contentType = upstream.headers.get('content-type');
     if (contentType) responseHeaders.set('Content-Type', contentType);
-    // Expose diagnostic evidence only to explicitly enabled loopback development.
-    if (localDevRequest) {
+    // Expose diagnostic evidence only when the dedicated test-only secret was
+    // presented by an explicitly enabled loopback development request.
+    if (testObservabilityRequest) {
       for (const name of [
         'x-contact-test-contact-count-before',
         'x-contact-test-contact-count-after',
-        'x-contact-test-turnstile-calls',
-        'x-contact-test-persistence-calls',
-        'x-contact-test-email-calls',
+        'x-contact-test-turnstile-attempts',
+        'x-contact-test-persistence-attempts',
+        'x-contact-test-email-attempts',
       ]) {
         const value = upstream.headers.get(name);
         if (value !== null) responseHeaders.set(name, value);
