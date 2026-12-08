@@ -62,6 +62,9 @@ try {
     cwd: root,
     env: process.env,
     stdio: ['ignore', 'pipe', 'pipe'],
+    // Keep Wrangler and its workerd descendants in one process group so CI cleanup
+    // cannot leave orphaned runtime processes after the successful smoke test.
+    detached: process.platform !== 'win32',
   });
   workerProcess.stdout.setEncoding('utf8');
   workerProcess.stderr.setEncoding('utf8');
@@ -120,9 +123,18 @@ try {
 } finally {
   if (vite) await vite.close();
   if (workerProcess && workerProcess.exitCode === null) {
-    workerProcess.kill('SIGTERM');
-    await Promise.race([once(workerProcess, 'exit'), delay(5000)]);
-    if (workerProcess.exitCode === null) workerProcess.kill('SIGKILL');
+    const signalWorkerTree = signal => {
+      try {
+        if (process.platform === 'win32') workerProcess.kill(signal);
+        else process.kill(-workerProcess.pid, signal);
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error;
+      }
+    };
+    const exited = once(workerProcess, 'exit').catch(() => {});
+    signalWorkerTree('SIGTERM');
+    await Promise.race([exited, delay(5000)]);
+    if (workerProcess.exitCode === null) signalWorkerTree('SIGKILL');
   }
   await rm(tempDir, { recursive: true, force: true });
 }
