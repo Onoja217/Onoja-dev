@@ -205,8 +205,7 @@ export default {
     // presented by an explicitly enabled loopback development request.
     if (testObservabilityRequest) {
       for (const name of [
-        'x-contact-test-contact-count-before',
-        'x-contact-test-contact-count-after',
+        'x-contact-test-correlation-matches',
         'x-contact-test-turnstile-attempts',
         'x-contact-test-persistence-attempts',
         'x-contact-test-email-attempts',
