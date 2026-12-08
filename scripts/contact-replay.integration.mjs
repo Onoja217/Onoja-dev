@@ -58,7 +58,7 @@ async function captureWorkerRequest() {
   assert.equal(capturedRequest.headers.get('origin'), origin);
   assert.equal(capturedRequest.headers.get('apikey'), publishableKey);
   assert.equal(capturedRequest.headers.get('x-portfolio-client-ip'), clientIp);
-  assert.match(capturedRequest.headers.get('x-portfolio-worker-timestamp') ?? '', /^\\d+$/);
+  assert.match(capturedRequest.headers.get('x-portfolio-worker-timestamp') ?? '', /^\d+$/);
   assert.match(capturedRequest.headers.get('x-portfolio-worker-signature') ?? '', /^[0-9a-f]{64}$/i);
   assert.match(capturedRequest.headers.get('x-portfolio-worker-nonce') ?? '', /^[0-9a-f-]{36}$/i);
   assert.equal(await capturedRequest.clone().text(), honeypotBody, 'Worker must forward the exact raw JSON body.');
