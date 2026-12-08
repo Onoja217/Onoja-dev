@@ -119,6 +119,49 @@ try {
     assert.equal(unauthorizedResponse.headers.get(name), null, `Diagnostic header must not be exposed without the dedicated secret: ${name}`);
   }
 
+  const diagnosticHeaders = [
+    'x-contact-test-observability-forwarded',
+    'x-contact-test-correlation-matches',
+    'x-contact-test-turnstile-attempts',
+    'x-contact-test-persistence-attempts',
+    'x-contact-test-email-attempts',
+  ];
+
+  // A wrong diagnostic secret must not enable or expose observability, even
+  // though the request itself remains a valid local honeypot submission.
+  const wrongSecretResponse = await fetch(origin + '/api/contact', {
+    method: 'POST',
+    headers: {
+      Origin: origin,
+      'Content-Type': 'application/json',
+      'x-contact-test-observability': observabilitySecret + '-incorrect',
+    },
+    body: JSON.stringify({ website: 'wrong-observability-secret-probe' }),
+    signal: AbortSignal.timeout(20000),
+  });
+  assert.equal(wrongSecretResponse.status, 200, 'Wrong diagnostic authorization must not break an otherwise valid local honeypot request.');
+  for (const name of diagnosticHeaders) {
+    assert.equal(wrongSecretResponse.headers.get(name), null, `Wrong diagnostic secret must not expose diagnostic header: ${name}`);
+  }
+
+  // Even the correct diagnostic secret must not bypass the Worker's local
+  // Origin restriction. The external-origin request must be rejected before
+  // it reaches the disposable Edge Function.
+  const externalOriginResponse = await fetch(origin + '/api/contact', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://attacker.example',
+      'Content-Type': 'application/json',
+      'x-contact-test-observability': observabilitySecret,
+    },
+    body: JSON.stringify({ website: 'external-origin-diagnostic-probe' }),
+    signal: AbortSignal.timeout(20000),
+  });
+  assert.equal(externalOriginResponse.status, 403, 'External Origin must be rejected even when the correct diagnostic secret is supplied.');
+  for (const name of diagnosticHeaders) {
+    assert.equal(externalOriginResponse.headers.get(name), null, `External Origin must not expose diagnostic header: ${name}`);
+  }
+
   const correlationId = randomUUID();
   const body = JSON.stringify({
     name: correlationId,
