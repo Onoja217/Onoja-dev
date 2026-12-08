@@ -141,6 +141,11 @@ try {
   });
   const responseBody = await response.json();
   assert.equal(response.status, 200, 'Vite -> Wrangler Worker -> disposable Edge Function should return HTTP 200. Response: ' + JSON.stringify(responseBody));
+  assert.equal(
+    response.headers.get('x-contact-test-observability-forwarded'),
+    'true',
+    'The local Worker did not authorize and forward the dedicated observability diagnostic; check CONTACT_LOCAL_DEV and temporary Wrangler vars.',
+  );
   assert.equal(responseBody.success, true, 'The honeypot request should be accepted without contact side effects.');
 
   const readEvidence = name => {
