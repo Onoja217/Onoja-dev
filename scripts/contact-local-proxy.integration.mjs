@@ -114,16 +114,20 @@ try {
   assert.equal(response.status, 200, 'Vite -> Wrangler Worker -> disposable Edge Function should return HTTP 200. Response: ' + JSON.stringify(responseBody));
   assert.equal(responseBody.success, true, 'The honeypot request should be accepted without contact side effects.');
 
-  const evidence = {
-    contactCountBefore: Number(response.headers.get('x-contact-test-contact-count-before')),
-    contactCountAfter: Number(response.headers.get('x-contact-test-contact-count-after')),
-    turnstileCalls: Number(response.headers.get('x-contact-test-turnstile-calls')),
-    persistenceCalls: Number(response.headers.get('x-contact-test-persistence-calls')),
-    emailCalls: Number(response.headers.get('x-contact-test-email-calls')),
+  const readEvidence = name => {
+    const raw = response.headers.get(name);
+    assert.notEqual(raw, null, `Missing runtime side-effect evidence header: ${name}`);
+    const value = Number(raw);
+    assert.ok(Number.isSafeInteger(value) && value >= 0, `Invalid runtime side-effect evidence: ${name}`);
+    return value;
   };
-  for (const [name, value] of Object.entries(evidence)) {
-    assert.ok(Number.isSafeInteger(value) && value >= 0, `Missing or invalid runtime side-effect evidence: ${name}`);
-  }
+  const evidence = {
+    contactCountBefore: readEvidence('x-contact-test-contact-count-before'),
+    contactCountAfter: readEvidence('x-contact-test-contact-count-after'),
+    turnstileCalls: readEvidence('x-contact-test-turnstile-calls'),
+    persistenceCalls: readEvidence('x-contact-test-persistence-calls'),
+    emailCalls: readEvidence('x-contact-test-email-calls'),
+  };
   assert.equal(evidence.contactCountAfter, evidence.contactCountBefore, 'Honeypot request must not create a contact_messages row.');
   assert.equal(evidence.turnstileCalls, 0, 'Honeypot request must not invoke Turnstile verification.');
   assert.equal(evidence.persistenceCalls, 0, 'Honeypot request must not invoke contact persistence.');
