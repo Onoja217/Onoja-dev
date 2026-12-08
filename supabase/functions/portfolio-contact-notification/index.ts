@@ -103,6 +103,9 @@ Deno.serve(async (request: Request) => {
   if (!signatureValid) {
     return respond(401, { error: 'Request must come through the trusted contact gateway.' }, origin);
   }
+  // Test evidence is available only to the local Worker when it presents the
+  // same server-only HMAC secret. The Worker never forwards this header in production.
+  const testObservability = request.headers.get('x-contact-test-observability') === proxySecret;
 
   if (!origin || !allowedOrigins.has(origin)) {
     return respond(403, { error: 'Origin not allowed' }, origin);
@@ -141,6 +144,17 @@ Deno.serve(async (request: Request) => {
     return respond(409, { error: 'This contact request has already been processed.' }, origin);
   }
 
+  const sideEffectCalls = { turnstile: 0, persistence: 0, email: 0 };
+  let testContactCountBefore: number | null = null;
+  if (testObservability) {
+    const { count, error } = await db.from('contact_messages').select('id', { count: 'exact', head: true });
+    if (error || count === null) {
+      console.error('Contact test evidence count failed', { code: error?.code });
+      return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+    }
+    testContactCountBefore = count;
+  }
+
   const parsedBody = parseBoundedJsonObject(rawBody.value);
   if (!parsedBody.ok) {
     return respond(parsedBody.status, { error: parsedBody.error }, origin);
@@ -149,7 +163,21 @@ Deno.serve(async (request: Request) => {
 
   // Honeypot submissions receive the ordinary success response without persistence.
   if (typeof input.website === 'string' && input.website.trim()) {
-    return respond(200, { success: true, notificationSent: true }, origin);
+    const response = respond(200, { success: true, notificationSent: true }, origin);
+    if (!testObservability) return response;
+
+    const { count, error } = await db.from('contact_messages').select('id', { count: 'exact', head: true });
+    if (error || count === null || testContactCountBefore === null) {
+      console.error('Contact test evidence verification failed', { code: error?.code });
+      return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+    }
+    const evidenceHeaders = new Headers(response.headers);
+    evidenceHeaders.set('x-contact-test-contact-count-before', String(testContactCountBefore));
+    evidenceHeaders.set('x-contact-test-contact-count-after', String(count));
+    evidenceHeaders.set('x-contact-test-turnstile-calls', String(sideEffectCalls.turnstile));
+    evidenceHeaders.set('x-contact-test-persistence-calls', String(sideEffectCalls.persistence));
+    evidenceHeaders.set('x-contact-test-email-calls', String(sideEffectCalls.email));
+    return new Response(response.body, { status: response.status, headers: evidenceHeaders });
   }
 
   const name = normalize(input.name, 100);
@@ -223,7 +251,10 @@ Deno.serve(async (request: Request) => {
   }
 
   const gated = await runAfterSuccessfulTurnstile(
-    () => verifyPortfolioTurnstile(turnstileToken, turnstileSecret, requestHostname, TURNSTILE_ACTION),
+    () => {
+      sideEffectCalls.turnstile += 1;
+      return verifyPortfolioTurnstile(turnstileToken, turnstileSecret, requestHostname, TURNSTILE_ACTION);
+    },
     async (): Promise<Response | null> => {
 
         // These submission quotas are separate from pre-verification traffic controls.
@@ -294,6 +325,7 @@ Deno.serve(async (request: Request) => {
   }
   if (gated.result) return gated.result;
 
+  sideEffectCalls.persistence += 1;
   const { error: insertError } = await db
     .from('contact_messages')
     .insert({ name, email, subject, message });
@@ -318,6 +350,7 @@ Deno.serve(async (request: Request) => {
     '<hr><p>' + escapeHtml(message).replace(/\n/g, '<br>') + '</p>';
 
   try {
+    sideEffectCalls.email += 1;
     const mail = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
