@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import worker from '../src/worker.ts';
 
 const endpoint = process.env.CONTACT_REPLAY_TEST_URL ?? '';
