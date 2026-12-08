@@ -106,6 +106,18 @@ jobs:
             npm run test:contact-replay
           fi
 
+      - name: Vite to local Worker to disposable Edge Function integration
+        env:
+          CONTACT_REPLAY_TEST_URL: ${{ secrets.CONTACT_REPLAY_TEST_URL }}
+          CONTACT_REPLAY_TEST_PUBLISHABLE_KEY: ${{ secrets.CONTACT_REPLAY_TEST_PUBLISHABLE_KEY }}
+          CONTACT_REPLAY_TEST_HMAC_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_HMAC_SECRET }}
+        run: |
+          if [ -z "$CONTACT_REPLAY_TEST_URL" ] || [ -z "$CONTACT_REPLAY_TEST_PUBLISHABLE_KEY" ] || [ -z "$CONTACT_REPLAY_TEST_HMAC_SECRET" ]; then
+            echo "::notice::Local proxy integration skipped; disposable-only GitHub secrets are not configured."
+          else
+            npm run test:contact-local-proxy
+          fi
+
       - name: PostgreSQL 17 contact security integration tests
         env:
           PGHOST: 127.0.0.1
