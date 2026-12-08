@@ -141,7 +141,7 @@ jobs:
           fi
 
           expected_project="lftcsnanwsiwbzbwfouy"
-          actual_project="$(node -e 'const u = new URL(process.env.CONTACT_REPLAY_TEST_URL); const m = u.hostname.match(/^([a-z0-9]+)\\.supabase\\.co$/); if (!m) process.exit(2); process.stdout.write(m[1]);')"
+          actual_project="$(node -e 'const u = new URL(process.env.CONTACT_REPLAY_TEST_URL); const m = u.hostname.match(/^([a-z0-9]+)\.supabase\.co$/); if (!m) process.exit(2); process.stdout.write(m[1]);')"
           if [ "$actual_project" != "$expected_project" ]; then
             echo "::error::Refusing to deploy test code or secrets outside the designated disposable Supabase project."
             exit 1
