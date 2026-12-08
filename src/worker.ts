@@ -177,6 +177,9 @@ export default {
           'x-portfolio-worker-signature': signature,
           'x-portfolio-worker-nonce': nonce,
           'x-portfolio-client-ip': clientIp,
+          ...(localDevRequest && request.headers.get('x-contact-test-observability') === secret
+            ? { 'x-contact-test-observability': secret }
+            : {}),
         },
         body: bodyBuffer,
         redirect: 'manual',
@@ -192,6 +195,19 @@ export default {
     });
     const contentType = upstream.headers.get('content-type');
     if (contentType) responseHeaders.set('Content-Type', contentType);
+    // Expose diagnostic evidence only to explicitly enabled loopback development.
+    if (localDevRequest) {
+      for (const name of [
+        'x-contact-test-contact-count-before',
+        'x-contact-test-contact-count-after',
+        'x-contact-test-turnstile-calls',
+        'x-contact-test-persistence-calls',
+        'x-contact-test-email-calls',
+      ]) {
+        const value = upstream.headers.get(name);
+        if (value !== null) responseHeaders.set(name, value);
+      }
+    }
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   },
 };
