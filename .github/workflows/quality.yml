@@ -1,9 +1,10 @@
 name: Portfolio Quality Checks
+# The npm test suite includes contact Worker and HMAC authentication regression coverage.
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, security/portfolio-contact-p0-implementation, security/portfolio-contact-review-remediation]
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -22,6 +23,20 @@ jobs:
   quality:
     name: Lint, typecheck, browser tests, and build
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: onoja_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d onoja_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -44,6 +59,32 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Enforce dependency vulnerability threshold
+        run: npm audit --audit-level=high
+
+      - name: Dependency vulnerability report
+        if: ${{ always() }}
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const report = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+            const counts = report.metadata?.vulnerabilities ?? {};
+            console.log("Dependency audit:", JSON.stringify(counts));
+            for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+              console.log(`${item.severity}: ${name} (direct=${item.isDirect}, range=${item.range}, fixAvailable=${JSON.stringify(item.fixAvailable)})`);
+            }
+          '
+
+      - name: Upload dependency vulnerability report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-dependency-audit
+          path: npm-audit.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Lint
         run: npm run lint
 
@@ -53,8 +94,40 @@ jobs:
       - name: Portfolio data regression tests
         run: npm test
 
+      - name: Disposable hosted signed-request replay integration
+        env:
+          CONTACT_REPLAY_TEST_URL: ${{ secrets.CONTACT_REPLAY_TEST_URL }}
+          CONTACT_REPLAY_TEST_PUBLISHABLE_KEY: ${{ secrets.CONTACT_REPLAY_TEST_PUBLISHABLE_KEY }}
+          CONTACT_REPLAY_TEST_HMAC_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_HMAC_SECRET }}
+        run: |
+          if [ -z "$CONTACT_REPLAY_TEST_URL" ] || [ -z "$CONTACT_REPLAY_TEST_PUBLISHABLE_KEY" ] || [ -z "$CONTACT_REPLAY_TEST_HMAC_SECRET" ]; then
+            echo "::notice::Hosted replay test skipped; disposable-only GitHub secrets are not configured."
+          else
+            npm run test:contact-replay
+          fi
+
+      - name: PostgreSQL 17 contact security integration tests
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: onoja_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: bash tests/postgres/contact-security.integration.sh
+
       - name: Production build
+        # A dummy site key enables deterministic, intercepted Turnstile browser tests only.
+        env:
+          VITE_TURNSTILE_SITE_KEY: playwright-test-site-key
         run: npm run build
+
+      - name: Vite to local Worker to disposable Edge Function integration
+        env:
+          CONTACT_REPLAY_TEST_URL: ${{ secrets.CONTACT_REPLAY_TEST_URL }}
+          CONTACT_REPLAY_TEST_PUBLISHABLE_KEY: ${{ secrets.CONTACT_REPLAY_TEST_PUBLISHABLE_KEY }}
+          CONTACT_REPLAY_TEST_HMAC_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_HMAC_SECRET }}
+          CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET }}
+        run: npm run test:contact-local-proxy
 
       - name: Install pinned Playwright test runner
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1

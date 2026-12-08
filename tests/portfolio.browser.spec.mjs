@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 
+async function installTurnstileStub(page) {
+  await page.addInitScript(() => {
+    window.turnstile = {
+      render() { return 'playwright-test-widget'; },
+      remove() {},
+      reset() {},
+    };
+  });
+}
+
 test('homepage renders the portfolio identity and homepage metadata', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Onoja Monday Ojonugba', { exact: false }).first()).toBeVisible();
@@ -249,6 +259,8 @@ test('dark-mode footer is visible on desktop and Android-sized mobile', async ({
 });
 
 test('browser pages load without JavaScript exceptions or console errors', async ({ page }) => {
+  // Avoid calling Cloudflare's real challenge API with the CI-only dummy site key.
+  await installTurnstileStub(page);
   const consoleErrors = [];
   const pageErrors = [];
   page.on('console', (message) => {
@@ -273,16 +285,58 @@ test('browser pages load without JavaScript exceptions or console errors', async
 });
 
 test('contact form shows field validation errors without submitting a message', async ({ page }) => {
+  // Keep this validation test independent of Cloudflare's external challenge service.
+  await installTurnstileStub(page);
   await page.goto('/');
   const contact = page.locator('#contact');
   const form = contact.locator('form');
-  await form.getByRole('button', { name: 'Send Message' }).click();
+  // The secure submit button stays disabled until Turnstile is configured and a token is issued.
+  // requestSubmit exercises the form's client-side validation handler without bypassing that UI gate.
+  await form.evaluate((element) => element.requestSubmit());
 
   await expect(contact.getByText('Please enter your name.')).toBeVisible();
   await expect(contact.getByText('Please enter a valid email address.')).toBeVisible();
   await expect(contact.getByText('Please add a subject.')).toBeVisible();
   await expect(contact.getByText('Message must be at least 10 characters.')).toBeVisible();
-  await expect(form.getByRole('alert')).toHaveCount(0);
+  await expect(form.getByRole('alert').filter({ hasText: 'Secure verification could not load.' })).toHaveCount(0);
+});
+
+test('contact form explains Turnstile load failure and recovers when retried', async ({ page }) => {
+  let scriptRequests = 0;
+  await page.route('https://challenges.cloudflare.com/turnstile/**', async (route) => {
+    scriptRequests += 1;
+    if (scriptRequests === 1) {
+      await route.abort();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: `window.turnstile = {
+        render(container, options) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = 'Complete test verification';
+          button.addEventListener('click', () => options.callback('test-turnstile-token'));
+          container.append(button);
+          return 'test-widget';
+        },
+        remove() {},
+        reset() {},
+      };`,
+    });
+  });
+
+  await page.goto('/');
+  const contact = page.locator('#contact');
+  await expect(contact.getByRole('alert').filter({ hasText: 'Secure verification could not load.' })).toBeVisible();
+  await expect(contact.getByRole('button', { name: 'Retry verification' })).toBeVisible();
+
+  await contact.getByRole('button', { name: 'Retry verification' }).click();
+  await expect(contact.getByRole('button', { name: 'Complete test verification' })).toBeVisible();
+  await contact.getByRole('button', { name: 'Complete test verification' }).click();
+  await expect(contact.getByRole('button', { name: 'Send Message' })).toBeEnabled();
+  expect(scriptRequests).toBe(2);
 });
 
 test('CV download is available from the hero and resume sections and serves a real PDF', async ({ page, request, baseURL }) => {

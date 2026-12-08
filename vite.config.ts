@@ -13,4 +13,16 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
+  // Keep the browser on Vite while sending only the contact API through the
+  // locally running Cloudflare Worker. The Worker remains the auth boundary.
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      '/api/contact': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: false,
+      },
+    },
+  },
 });
