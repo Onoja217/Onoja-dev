@@ -81,6 +81,8 @@ Never use a Supabase service-role key in the frontend or Cloudflare Worker. Conf
 
 ## Quality checks
 
+The hosted CI workflow also runs a disposable-only local-route integration when the three `CONTACT_REPLAY_TEST_*` GitHub Actions secrets are configured. It starts Wrangler's local runtime and Vite, sends a honeypot POST through the real `/api/contact` Vite proxy, and verifies the response from the disposable Supabase Edge Function. The test creates its Wrangler config and `.dev.vars` in a temporary directory, uses no production credentials, and verifies that the honeypot causes no contact persistence, Turnstile verification, or email delivery. It is intentionally run in the supported Ubuntu CI environment rather than requiring the local Windows Wrangler runtime.
+
 ```bash
 npm run lint
 npm run typecheck
