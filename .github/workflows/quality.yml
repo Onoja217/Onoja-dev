@@ -126,9 +126,10 @@ jobs:
           CONTACT_REPLAY_TEST_URL: ${{ secrets.CONTACT_REPLAY_TEST_URL }}
           CONTACT_REPLAY_TEST_PUBLISHABLE_KEY: ${{ secrets.CONTACT_REPLAY_TEST_PUBLISHABLE_KEY }}
           CONTACT_REPLAY_TEST_HMAC_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_HMAC_SECRET }}
+          CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET }}
         run: |
-          if [ -z "$CONTACT_REPLAY_TEST_URL" ] || [ -z "$CONTACT_REPLAY_TEST_PUBLISHABLE_KEY" ] || [ -z "$CONTACT_REPLAY_TEST_HMAC_SECRET" ]; then
-            echo "::notice::Local proxy integration skipped; disposable-only GitHub secrets are not configured."
+          if [ -z "$CONTACT_REPLAY_TEST_URL" ] || [ -z "$CONTACT_REPLAY_TEST_PUBLISHABLE_KEY" ] || [ -z "$CONTACT_REPLAY_TEST_HMAC_SECRET" ] || [ -z "$CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET" ]; then
+            echo "::notice::Local proxy integration skipped; all disposable-only GitHub secrets, including the observability secret, must be configured."
           else
             npm run test:contact-local-proxy
           fi
