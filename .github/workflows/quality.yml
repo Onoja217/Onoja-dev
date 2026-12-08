@@ -121,18 +121,47 @@ jobs:
           VITE_TURNSTILE_SITE_KEY: playwright-test-site-key
         run: npm run build
 
+      - name: Set up Supabase CLI for disposable integration
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Synchronize and deploy disposable Edge Function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          CONTACT_REPLAY_TEST_URL: ${{ secrets.CONTACT_REPLAY_TEST_URL }}
+          CONTACT_REPLAY_TEST_PUBLISHABLE_KEY: ${{ secrets.CONTACT_REPLAY_TEST_PUBLISHABLE_KEY }}
+          CONTACT_REPLAY_TEST_HMAC_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_HMAC_SECRET }}
+          CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$CONTACT_REPLAY_TEST_URL" ] || [ -z "$CONTACT_REPLAY_TEST_PUBLISHABLE_KEY" ] || [ -z "$CONTACT_REPLAY_TEST_HMAC_SECRET" ] || [ -z "$CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET" ]; then
+            echo "::error::Configure SUPABASE_ACCESS_TOKEN and all CONTACT_REPLAY_TEST_* secrets before running the disposable integration."
+            exit 1
+          fi
+
+          expected_project="lftcsnanwsiwbzbwfouy"
+          actual_project="$(node -e 'const u = new URL(process.env.CONTACT_REPLAY_TEST_URL); const m = u.hostname.match(/^([a-z0-9]+)\\.supabase\\.co$/); if (!m) process.exit(2); process.stdout.write(m[1]);')"
+          if [ "$actual_project" != "$expected_project" ]; then
+            echo "::error::Refusing to deploy test code or secrets outside the designated disposable Supabase project."
+            exit 1
+          fi
+
+          supabase secrets set \
+            "PORTFOLIO_CONTACT_WORKER_HMAC_SECRET=$CONTACT_REPLAY_TEST_HMAC_SECRET" \
+            "PORTFOLIO_CONTACT_TEST_OBSERVABILITY_SECRET=$CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET" \
+            --project-ref "$expected_project" --yes
+
+          supabase functions deploy portfolio-contact-notification \
+            --project-ref "$expected_project" --no-verify-jwt --yes
+
       - name: Vite to local Worker to disposable Edge Function integration
         env:
           CONTACT_REPLAY_TEST_URL: ${{ secrets.CONTACT_REPLAY_TEST_URL }}
           CONTACT_REPLAY_TEST_PUBLISHABLE_KEY: ${{ secrets.CONTACT_REPLAY_TEST_PUBLISHABLE_KEY }}
           CONTACT_REPLAY_TEST_HMAC_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_HMAC_SECRET }}
           CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET }}
-        run: |
-          if [ -z "$CONTACT_REPLAY_TEST_URL" ] || [ -z "$CONTACT_REPLAY_TEST_PUBLISHABLE_KEY" ] || [ -z "$CONTACT_REPLAY_TEST_HMAC_SECRET" ] || [ -z "$CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET" ]; then
-            echo "::notice::Local proxy integration skipped; all disposable-only GitHub secrets, including the observability secret, must be configured."
-          else
-            npm run test:contact-local-proxy
-          fi
+        run: npm run test:contact-local-proxy
 
       - name: Install pinned Playwright test runner
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1
