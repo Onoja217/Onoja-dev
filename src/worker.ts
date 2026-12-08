@@ -100,11 +100,14 @@ export default {
     const origin = request.headers.get('origin');
     // Local HTTP is permitted only when explicitly enabled in an untracked
     // .dev.vars file and only for loopback hostnames. Production remains HTTPS-only.
+    // Vite proxies /api/contact to this loopback Worker while preserving
+    // the browser's original Origin. Trust only the exact local Vite origin;
+    // do not compare it with the Worker's own 127.0.0.1:8787 URL.
     const localDevRequest =
       env.CONTACT_LOCAL_DEV === 'true' &&
       incomingUrl.protocol === 'http:' &&
       LOCAL_HOSTNAMES.has(incomingUrl.hostname) &&
-      origin === incomingUrl.origin;
+      origin === 'http://localhost:5173';
     const productionRequest =
       incomingUrl.protocol === 'https:' &&
       ALLOWED_HOSTNAMES.has(incomingUrl.hostname) &&
