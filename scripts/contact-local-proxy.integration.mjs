@@ -104,6 +104,8 @@ try {
     headers: {
       Origin: origin,
       'Content-Type': 'application/json',
+      // The Worker forwards this only for explicitly enabled loopback development.
+      'x-contact-test-observability': secret,
     },
     body,
     signal: AbortSignal.timeout(20000),
@@ -112,11 +114,27 @@ try {
   assert.equal(response.status, 200, 'Vite -> Wrangler Worker -> disposable Edge Function should return HTTP 200. Response: ' + JSON.stringify(responseBody));
   assert.equal(responseBody.success, true, 'The honeypot request should be accepted without contact side effects.');
 
+  const evidence = {
+    contactCountBefore: Number(response.headers.get('x-contact-test-contact-count-before')),
+    contactCountAfter: Number(response.headers.get('x-contact-test-contact-count-after')),
+    turnstileCalls: Number(response.headers.get('x-contact-test-turnstile-calls')),
+    persistenceCalls: Number(response.headers.get('x-contact-test-persistence-calls')),
+    emailCalls: Number(response.headers.get('x-contact-test-email-calls')),
+  };
+  for (const [name, value] of Object.entries(evidence)) {
+    assert.ok(Number.isSafeInteger(value) && value >= 0, `Missing or invalid runtime side-effect evidence: ${name}`);
+  }
+  assert.equal(evidence.contactCountAfter, evidence.contactCountBefore, 'Honeypot request must not create a contact_messages row.');
+  assert.equal(evidence.turnstileCalls, 0, 'Honeypot request must not invoke Turnstile verification.');
+  assert.equal(evidence.persistenceCalls, 0, 'Honeypot request must not invoke contact persistence.');
+  assert.equal(evidence.emailCalls, 0, 'Honeypot request must not invoke email delivery.');
+
   console.log(JSON.stringify({
     route: 'Vite /api/contact proxy -> Wrangler local Worker -> disposable Supabase Edge Function',
     status: response.status,
     honeypot: true,
-    sideEffects: 'No contact persistence, Turnstile verification, or email delivery.',
+    sideEffectEvidence: evidence,
+    assertions: 'contact_messages count unchanged; Turnstile, persistence, and email call counters all zero',
     workerRuntime: 'Wrangler local runtime using the repository src/worker.ts',
     upstream: target.origin + target.pathname,
   }, null, 2));
