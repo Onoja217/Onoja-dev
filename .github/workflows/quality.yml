@@ -142,9 +142,30 @@ jobs:
           # Make the isolated packages resolvable by the repository's ESM tests
           # without changing the committed package manifest or lockfile.
           mkdir -p "$GITHUB_WORKSPACE/node_modules/@playwright"
-          ln -s "$PLAYWRIGHT_TEMP/node_modules/@playwright/test" "$GITHUB_WORKSPACE/node_modules/@playwright/test"
-          ln -s "$PLAYWRIGHT_TEMP/node_modules/playwright" "$GITHUB_WORKSPACE/node_modules/playwright"
-          ln -s "$PLAYWRIGHT_TEMP/node_modules/playwright-core" "$GITHUB_WORKSPACE/node_modules/playwright-core"
+
+          link_package() {
+            source_path="$1"
+            destination_path="$2"
+
+            if [ -L "$destination_path" ]; then
+              if [ "$(readlink "$destination_path")" = "$source_path" ]; then
+                return 0
+              fi
+              echo "::error::Unexpected symlink already exists at $destination_path"
+              exit 1
+            fi
+
+            if [ -e "$destination_path" ]; then
+              echo "::error::Refusing to replace existing path $destination_path"
+              exit 1
+            fi
+
+            ln -s "$source_path" "$destination_path"
+          }
+
+          link_package "$PLAYWRIGHT_TEMP/node_modules/@playwright/test" "$GITHUB_WORKSPACE/node_modules/@playwright/test"
+          link_package "$PLAYWRIGHT_TEMP/node_modules/playwright" "$GITHUB_WORKSPACE/node_modules/playwright"
+          link_package "$PLAYWRIGHT_TEMP/node_modules/playwright-core" "$GITHUB_WORKSPACE/node_modules/playwright-core"
 
       - name: Install Chromium for browser tests
         env:
