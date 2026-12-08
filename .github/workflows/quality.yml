@@ -156,7 +156,21 @@ jobs:
             fi
 
             if [ -e "$destination_path" ]; then
-              echo "::error::Refusing to replace existing path $destination_path"
+              # Reuse an existing installation only when it is exactly the
+              # same package and version as the isolated, audited source.
+              if [ -f "$destination_path/package.json" ] && node -e '
+                const [source, destination] = process.argv.slice(1);
+                const expected = require(source + "/package.json");
+                const existing = require(destination + "/package.json");
+                process.exit(
+                  expected.name === existing.name &&
+                  expected.version === existing.version ? 0 : 1
+                );
+              ' "$source_path" "$destination_path"; then
+                return 0
+              fi
+
+              echo "::error::Refusing to reuse or replace incompatible path $destination_path"
               exit 1
             fi
 
