@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:contact-replay": "node scripts/contact-replay.integration.mjs"
+    "test:contact-replay": "node scripts/contact-replay.integration.mjs",
+    "test:contact-local-proxy": "node scripts/contact-local-proxy.integration.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
