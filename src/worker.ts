@@ -207,6 +207,9 @@ export default {
     // Expose diagnostic evidence only when the dedicated test-only secret was
     // presented by an explicitly enabled loopback development request.
     if (testObservabilityRequest) {
+      // Safe, non-secret signal to distinguish Worker authorization from
+      // missing/mismatched diagnostic configuration in the disposable function.
+      responseHeaders.set('x-contact-test-observability-forwarded', 'true');
       for (const name of [
         'x-contact-test-correlation-matches',
         'x-contact-test-turnstile-attempts',
