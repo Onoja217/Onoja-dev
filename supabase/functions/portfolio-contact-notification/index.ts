@@ -103,9 +103,13 @@ Deno.serve(async (request: Request) => {
   if (!signatureValid) {
     return respond(401, { error: 'Request must come through the trusted contact gateway.' }, origin);
   }
-  // Test evidence is available only to the local Worker when it presents the
-  // same server-only HMAC secret. The Worker never forwards this header in production.
-  const testObservability = request.headers.get('x-contact-test-observability') === proxySecret;
+  // Diagnostics use a separate test-only secret and are restricted to the exact
+  // disposable local-development origin. They never reuse the HMAC signing secret.
+  const observabilitySecret = Deno.env.get('PORTFOLIO_CONTACT_TEST_OBSERVABILITY_SECRET');
+  const testObservability =
+    origin === 'http://localhost:5173' &&
+    !!observabilitySecret &&
+    request.headers.get('x-contact-test-observability') === observabilitySecret;
 
   if (!origin || !allowedOrigins.has(origin)) {
     return respond(403, { error: 'Origin not allowed' }, origin);
@@ -144,16 +148,9 @@ Deno.serve(async (request: Request) => {
     return respond(409, { error: 'This contact request has already been processed.' }, origin);
   }
 
-  const sideEffectCalls = { turnstile: 0, persistence: 0, email: 0 };
-  let testContactCountBefore: number | null = null;
-  if (testObservability) {
-    const { count, error } = await db.from('contact_messages').select('id', { count: 'exact', head: true });
-    if (error || count === null) {
-      console.error('Contact test evidence count failed', { code: error?.code });
-      return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-    }
-    testContactCountBefore = count;
-  }
+  // These counters measure attempted invocations: increment immediately before
+  // the corresponding external side-effect operation is called.
+  const sideEffectAttempts = { turnstile: 0, persistence: 0, email: 0 };
 
   const parsedBody = parseBoundedJsonObject(rawBody.value);
   if (!parsedBody.ok) {
@@ -166,17 +163,24 @@ Deno.serve(async (request: Request) => {
     const response = respond(200, { success: true, notificationSent: true }, origin);
     if (!testObservability) return response;
 
-    const { count, error } = await db.from('contact_messages').select('id', { count: 'exact', head: true });
-    if (error || count === null || testContactCountBefore === null) {
+    // Assert absence of a row carrying this exact request's unique marker rather
+    // than relying on a global table count that can be affected by other traffic.
+    const correlationId = typeof input.testCorrelationId === 'string' ? input.testCorrelationId : '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(correlationId)) {
+      return respond(400, { error: 'A valid test correlation ID is required for diagnostic evidence.' }, origin);
+    }
+    const { count, error } = await db.from('contact_messages')
+      .select('id', { count: 'exact', head: true })
+      .or(`name.eq.${correlationId},subject.eq.${correlationId},message.eq.${correlationId}`);
+    if (error || count === null) {
       console.error('Contact test evidence verification failed', { code: error?.code });
       return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
     }
     const evidenceHeaders = new Headers(response.headers);
-    evidenceHeaders.set('x-contact-test-contact-count-before', String(testContactCountBefore));
-    evidenceHeaders.set('x-contact-test-contact-count-after', String(count));
-    evidenceHeaders.set('x-contact-test-turnstile-calls', String(sideEffectCalls.turnstile));
-    evidenceHeaders.set('x-contact-test-persistence-calls', String(sideEffectCalls.persistence));
-    evidenceHeaders.set('x-contact-test-email-calls', String(sideEffectCalls.email));
+    evidenceHeaders.set('x-contact-test-correlation-matches', String(count));
+    evidenceHeaders.set('x-contact-test-turnstile-attempts', String(sideEffectAttempts.turnstile));
+    evidenceHeaders.set('x-contact-test-persistence-attempts', String(sideEffectAttempts.persistence));
+    evidenceHeaders.set('x-contact-test-email-attempts', String(sideEffectAttempts.email));
     return new Response(response.body, { status: response.status, headers: evidenceHeaders });
   }
 
@@ -252,7 +256,7 @@ Deno.serve(async (request: Request) => {
 
   const gated = await runAfterSuccessfulTurnstile(
     () => {
-      sideEffectCalls.turnstile += 1;
+      sideEffectAttempts.turnstile += 1;
       return verifyPortfolioTurnstile(turnstileToken, turnstileSecret, requestHostname, TURNSTILE_ACTION);
     },
     async (): Promise<Response | null> => {
@@ -325,7 +329,7 @@ Deno.serve(async (request: Request) => {
   }
   if (gated.result) return gated.result;
 
-  sideEffectCalls.persistence += 1;
+  sideEffectAttempts.persistence += 1;
   const { error: insertError } = await db
     .from('contact_messages')
     .insert({ name, email, subject, message });
@@ -350,7 +354,7 @@ Deno.serve(async (request: Request) => {
     '<hr><p>' + escapeHtml(message).replace(/\n/g, '<br>') + '</p>';
 
   try {
-    sideEffectCalls.email += 1;
+    sideEffectAttempts.email += 1;
     const mail = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
