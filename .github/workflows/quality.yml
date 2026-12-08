@@ -139,8 +139,9 @@ jobs:
           npm install --save-exact @playwright/test@1.56.1
           npm audit --audit-level=high
 
-          # Make the isolated packages resolvable by the repository's ESM tests
-          # without changing the committed package manifest or lockfile.
+          # Expose only the isolated, audited packages to the repository's ESM tests.
+          # Existing package directories are rejected: matching name/version alone
+          # cannot establish that their installed files match the audited source.
           mkdir -p "$GITHUB_WORKSPACE/node_modules/@playwright"
 
           link_package() {
@@ -156,21 +157,7 @@ jobs:
             fi
 
             if [ -e "$destination_path" ]; then
-              # Reuse an existing installation only when it is exactly the
-              # same package and version as the isolated, audited source.
-              if [ -f "$destination_path/package.json" ] && node -e '
-                const [source, destination] = process.argv.slice(1);
-                const expected = require(source + "/package.json");
-                const existing = require(destination + "/package.json");
-                process.exit(
-                  expected.name === existing.name &&
-                  expected.version === existing.version ? 0 : 1
-                );
-              ' "$source_path" "$destination_path"; then
-                return 0
-              fi
-
-              echo "::error::Refusing to reuse or replace incompatible path $destination_path"
+              echo "::error::Refusing to reuse or replace existing non-symlink path $destination_path"
               exit 1
             fi
 
