@@ -75,7 +75,8 @@ async function status(response) {
 }
 
 // The Worker creates the signature and exact upstream HTTP request. The test
-// captures that request, then sends the unchanged request to the disposable
+// intercepts only the Worker transport, preserving its signed headers and body.
+// It then sends that unchanged request to the disposable
 // Edge Function. The honeypot avoids persistence, Turnstile and email.
 const sequentialRequest = await captureWorkerRequest();
 const first = await status(await sendCaptured(sequentialRequest));
