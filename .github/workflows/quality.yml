@@ -129,14 +129,54 @@ jobs:
           CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET: ${{ secrets.CONTACT_REPLAY_TEST_OBSERVABILITY_SECRET }}
         run: npm run test:contact-local-proxy
 
-      - name: Install pinned Playwright test runner
-        run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - name: Install and audit pinned Playwright in an isolated temporary project
+        env:
+          PLAYWRIGHT_TEMP: ${{ runner.temp }}/portfolio-playwright
+        run: |
+          mkdir -p "$PLAYWRIGHT_TEMP"
+          cd "$PLAYWRIGHT_TEMP"
+          npm init -y
+          npm install --save-exact @playwright/test@1.56.1
+          npm audit --audit-level=high
+
+          # Expose only the isolated, audited packages to the repository's ESM tests.
+          # Existing package directories are rejected: matching name/version alone
+          # cannot establish that their installed files match the audited source.
+          mkdir -p "$GITHUB_WORKSPACE/node_modules/@playwright"
+
+          link_package() {
+            source_path="$1"
+            destination_path="$2"
+
+            if [ -L "$destination_path" ]; then
+              if [ "$(readlink "$destination_path")" = "$source_path" ]; then
+                return 0
+              fi
+              echo "::error::Unexpected symlink already exists at $destination_path"
+              exit 1
+            fi
+
+            if [ -e "$destination_path" ]; then
+              echo "::error::Refusing to reuse or replace existing non-symlink path $destination_path"
+              exit 1
+            fi
+
+            ln -s "$source_path" "$destination_path"
+          }
+
+          link_package "$PLAYWRIGHT_TEMP/node_modules/@playwright/test" "$GITHUB_WORKSPACE/node_modules/@playwright/test"
+          link_package "$PLAYWRIGHT_TEMP/node_modules/playwright" "$GITHUB_WORKSPACE/node_modules/playwright"
+          link_package "$PLAYWRIGHT_TEMP/node_modules/playwright-core" "$GITHUB_WORKSPACE/node_modules/playwright-core"
 
       - name: Install Chromium for browser tests
-        run: npx playwright install --with-deps chromium
+        env:
+          PLAYWRIGHT_TEMP: ${{ runner.temp }}/portfolio-playwright
+        run: "$PLAYWRIGHT_TEMP/node_modules/.bin/playwright install --with-deps chromium"
 
       - name: Run browser regression tests
-        run: npx playwright test
+        env:
+          PLAYWRIGHT_TEMP: ${{ runner.temp }}/portfolio-playwright
+        run: "$PLAYWRIGHT_TEMP/node_modules/.bin/playwright test"
 
       - name: Upload browser test and visual audit artifacts
         if: ${{ always() }}
