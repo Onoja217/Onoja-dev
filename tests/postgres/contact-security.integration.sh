@@ -27,14 +27,7 @@ END
 $roles$;
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 
--- Replay-protection table fixture: cleanup supports this when the separate
--- nonce migration is present, without requiring it in this PR's base schema.
-CREATE TABLE public.portfolio_contact_request_nonces (
-  nonce_hash text PRIMARY KEY CHECK (nonce_hash ~ '^[0-9a-f]{64}$'),
-  expires_at timestamptz NOT NULL
-);
-CREATE INDEX portfolio_contact_request_nonces_expires_at_idx
-  ON public.portfolio_contact_request_nonces (expires_at);
+-- Replay nonce storage is created by the repository migration.
 SQL
 
 # Apply the repository's migrations in lexical/version order on this disposable DB.
