@@ -114,6 +114,11 @@ if "${psql_base[@]}" -c "SET ROLE authenticated; INSERT INTO public.contact_mess
   exit 1
 fi
 "${psql_base[@]}" -c "SET ROLE service_role; INSERT INTO public.contact_messages(name,email,subject,message) VALUES ('Synthetic server visitor','server@example.test','Test','Synthetic message body');"
+"${psql_base[@]}" -c "SET ROLE service_role; INSERT INTO public.portfolio_contact_request_nonces(nonce_hash, expires_at) VALUES (repeat('e',64), clock_timestamp() + interval '10 minutes');"
+if "${psql_base[@]}" -c "SET ROLE service_role; INSERT INTO public.portfolio_contact_request_nonces(nonce_hash, expires_at) VALUES (repeat('e',64), clock_timestamp() + interval '10 minutes');"; then
+  echo "ERROR: duplicate contact proxy nonce unexpectedly succeeded" >&2
+  exit 1
+fi
 
 # Anonymous execution of the privileged RPC must fail.
 if "${psql_base[@]}" -c "SET ROLE anon; SELECT public.check_portfolio_contact_rate_limit(repeat('a',64), 900, 3);"; then
