@@ -78,6 +78,7 @@ Deno.serve(async (request: Request) => {
     return respond(415, { error: 'Content-Type must be application/json' }, origin);
   }
 
+  const signedRequest = request.clone();
   const parsedBody = await readBoundedJsonObject(request, 8192);
   if (!parsedBody.ok) {
     return respond(parsedBody.status, { error: parsedBody.error }, origin);
@@ -121,7 +122,7 @@ Deno.serve(async (request: Request) => {
     return respond(503, { error: 'Contact service is not fully configured yet.' }, origin);
   }
 
-  const proxyVerification = await verifyPortfolioProxyRequest(request.clone(), proxySecret);
+  const proxyVerification = await verifyPortfolioProxyRequest(signedRequest, proxySecret);
   if (!proxyVerification.ok) {
     return respond(403, { error: 'Trusted contact gateway verification failed.' }, origin);
   }
