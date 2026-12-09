@@ -178,8 +178,15 @@ fresh_after_first=$("${psql_base[@]}" -qAt -c "SELECT (SELECT count(*) FROM publ
 
 second_cleanup=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.cleanup_portfolio_contact_rate_limits();")
 remaining_second=$("${psql_base[@]}" -qAt -c "SELECT (SELECT count(*) FROM public.portfolio_contact_rate_limits WHERE updated_at < clock_timestamp() - interval '24 hours') + (SELECT count(*) FROM public.portfolio_contact_request_nonces WHERE expires_at <= clock_timestamp());")
-[[ "$second_cleanup" == "1010" && "$remaining_second" == "0" ]] || {
+[[ "$second_cleanup" == "1000" && "$remaining_second" == "10" ]] || {
   echo "ERROR: second cleanup batch failed (deleted=$second_cleanup remaining=$remaining_second)" >&2
+  exit 1
+}
+
+third_cleanup=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.cleanup_portfolio_contact_rate_limits();")
+remaining_third=$("${psql_base[@]}" -qAt -c "SELECT (SELECT count(*) FROM public.portfolio_contact_rate_limits WHERE updated_at < clock_timestamp() - interval '24 hours') + (SELECT count(*) FROM public.portfolio_contact_request_nonces WHERE expires_at <= clock_timestamp());")
+[[ "$third_cleanup" == "10" && "$remaining_third" == "0" ]] || {
+  echo "ERROR: final cleanup batch failed (deleted=$third_cleanup remaining=$remaining_third)" >&2
   exit 1
 }
 
