@@ -3,7 +3,6 @@ import type { FormEvent } from 'react';
 import { Mail, Github, Linkedin, Send, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useReveal } from '@/hooks/useReveal';
 import { profile } from '@/data/portfolio';
-import { supabase } from '@/lib/supabase';
 
 type Status = 'idle' | 'submitting' | 'success' | 'successNoNotification' | 'error';
 type TurnstileWidget = {
@@ -115,19 +114,21 @@ export function Contact() {
       setStatus('error');
       return;
     }
-    if (!supabase) {
-      setStatus('error');
-      return;
-    }
-
     setStatus('submitting');
     try {
-      const { data: result, error } = await supabase.functions.invoke(
-        'portfolio-contact-notification',
-        { body: data },
-      );
-      if (error) throw error;
-      if (!result?.success) throw new Error('The contact request was not accepted.');
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(data),
+      });
+      const result = await response.json().catch(() => null) as {
+        success?: boolean;
+        notificationSent?: boolean;
+      } | null;
+      if (!response.ok || !result?.success) {
+        throw new Error('The contact request was not accepted.');
+      }
       setStatus(result.notificationSent === false ? 'successNoNotification' : 'success');
       setErrors({});
       form.reset();
@@ -217,7 +218,7 @@ export function Contact() {
                   <p className="font-semibold">
                     {!turnstileSiteKey
                       ? 'The contact form verification is not configured yet.'
-                      : supabase ? 'Something went wrong.' : 'The contact form is not configured yet.'}
+                      : 'Something went wrong.'}
                   </p>
                   <p className="mt-0.5 text-error-600/80 dark:text-error-400/80">
                     Please try again, or email me directly at {profile.email}.
@@ -261,7 +262,7 @@ export function Contact() {
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
             <div ref={turnstileContainer} className="mt-5 min-h-16" aria-label="Bot verification" />
 
-            <button type="submit" disabled={status === 'submitting' || !supabase || !turnstileSiteKey || !turnstileToken} className="btn-primary mt-6 w-full justify-center sm:w-auto">
+            <button type="submit" disabled={status === 'submitting' || !turnstileSiteKey || !turnstileToken} className="btn-primary mt-6 w-full justify-center sm:w-auto">
               {status === 'submitting' ? (
                 <><Loader2 className="h-4 w-4 animate-spin" /> Sending...</>
               ) : (
