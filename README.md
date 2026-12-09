@@ -27,7 +27,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-The public portfolio uses the Stonez Digital Supabase project for its contact form by default. The public URL and publishable key are safe for browser use; environment variables can override them for local or alternate deployments. Contact submissions go through the same-origin `/api/contact` Cloudflare Worker proxy, which applies a trusted Cloudflare client-IP rate limit and signs the exact request body before forwarding to the `portfolio-contact-notification` Edge Function. The intended security boundary is server-only insertion into `contact_messages`; direct public table inserts are being removed in a separate, tested database migration.
+The portfolio contact form uses the Stonez Digital Supabase project. The browser submits only to the same-origin `/api/contact` Cloudflare Worker proxy; it does not call Supabase directly. The Worker applies trusted Cloudflare client-IP rate limiting and signs the exact request body before forwarding to the `portfolio-contact-notification` Edge Function. Database migrations revoke public direct INSERT privileges and restrict message persistence, rate-limit storage, and replay nonce storage to the server role.
 
 ## Environment variables
 
