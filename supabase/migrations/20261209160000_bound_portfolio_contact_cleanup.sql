@@ -65,7 +65,7 @@ BEGIN
       'SELECT cron.schedule($1, $2, $3)'
       INTO v_job_id
       USING
-        'portfolio-contact-cleanup',
+        'onoja-portfolio-contact-cleanup',
         '*/5 * * * *',
         'SELECT public.cleanup_portfolio_contact_rate_limits();';
   END IF;
