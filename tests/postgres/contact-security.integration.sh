@@ -77,12 +77,11 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'public.cleanup_portfolio_contact_rate_limits()', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot execute contact cleanup';
   END IF;
-  IF pg_catalog.position(
-    'delete from public.portfolio_contact_rate_limits' IN pg_catalog.lower(
-      pg_catalog.pg_get_functiondef(
-        'public.check_portfolio_contact_rate_limit(text,integer,integer)'::regprocedure
-      )
-    )
+  IF pg_catalog.strpos(
+    pg_catalog.lower(pg_catalog.pg_get_functiondef(
+      'public.check_portfolio_contact_rate_limit(text,integer,integer)'::regprocedure
+    )),
+    'delete from public.portfolio_contact_rate_limits'
   ) > 0 THEN
     RAISE EXCEPTION 'rate-limit RPC still performs per-request retention cleanup';
   END IF;
