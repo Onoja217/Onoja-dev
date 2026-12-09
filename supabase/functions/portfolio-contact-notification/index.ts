@@ -1,7 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import {
+  isTurnstileHostnameAllowed,
   portfolioRateLimitKey,
   readBoundedJsonObject,
+  verifyPortfolioProxyRequest,
   verifyPortfolioTurnstile,
 } from '../_shared/contact-security.ts';
 
@@ -110,17 +112,18 @@ Deno.serve(async (request: Request) => {
   const resendKey = Deno.env.get('RESEND_API_KEY');
   const turnstileSecret = Deno.env.get('TURNSTILE_SECRET_KEY');
   const rateLimitSalt = Deno.env.get('PORTFOLIO_CONTACT_RATE_LIMIT_SALT');
-  const allowedTurnstileHostnames = new Set(
-    (Deno.env.get('TURNSTILE_ALLOWED_HOSTNAMES') ?? 'onoja.is-a.dev')
-      .split(',')
-      .map((hostname) => hostname.trim().toLowerCase())
-      .filter(Boolean),
-  );
+  const proxySecret = Deno.env.get('CONTACT_PROXY_HMAC_SECRET');
+  const configuredTurnstileHostnames = Deno.env.get('TURNSTILE_ALLOWED_HOSTNAMES');
 
-  if (!url || !serviceKey || !resendKey || !turnstileSecret ||
-      !rateLimitSalt || rateLimitSalt.length < 32) {
+  if (!url || !serviceKey || !resendKey || !turnstileSecret || !proxySecret ||
+      proxySecret.length < 32 || !rateLimitSalt || rateLimitSalt.length < 32) {
     console.error('Contact notification is missing required server configuration');
     return respond(503, { error: 'Contact service is not fully configured yet.' }, origin);
+  }
+
+  const proxyVerification = await verifyPortfolioProxyRequest(request.clone(), proxySecret);
+  if (!proxyVerification.ok) {
+    return respond(403, { error: 'Trusted contact gateway verification failed.' }, origin);
   }
 
   let requestHostname = '';
@@ -129,7 +132,7 @@ Deno.serve(async (request: Request) => {
   } catch {
     return respond(403, { error: 'Origin not allowed' }, origin);
   }
-  if (!allowedTurnstileHostnames.has(requestHostname)) {
+  if (!isTurnstileHostnameAllowed(requestHostname, configuredTurnstileHostnames)) {
     return respond(403, { error: 'Contact verification is not configured for this hostname.' }, origin);
   }
 
@@ -147,25 +150,50 @@ Deno.serve(async (request: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  const { error: nonceError } = await db
+    .from('portfolio_contact_request_nonces')
+    .insert({
+      nonce_hash: proxyVerification.nonceHash,
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+  if (nonceError) {
+    if (nonceError.code === '23505') {
+      return respond(409, { error: 'This contact request has already been used.' }, origin);
+    }
+    console.error('Contact replay protection could not persist nonce', { code: nonceError.code });
+    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+  }
+
   let rateLimitKey: string;
+  let ipRateLimitKey: string;
+  let globalRateLimitKey: string;
   try {
     rateLimitKey = await portfolioRateLimitKey(rateLimitSalt, email);
+    ipRateLimitKey = await portfolioRateLimitKey(rateLimitSalt, 'ip:' + proxyVerification.clientIp);
+    globalRateLimitKey = await portfolioRateLimitKey(rateLimitSalt, 'global');
   } catch {
     console.error('Contact rate-limit key could not be created');
     return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
   }
 
-  const { data: allowed, error: rateLimitError } = await db.rpc('check_portfolio_contact_rate_limit', {
-    p_key_hash: rateLimitKey,
-    p_window_seconds: 900,
-    p_max_requests: 3,
-  });
-  if (rateLimitError) {
-    console.error('Contact rate-limit check failed', { code: rateLimitError.code });
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  if (allowed !== true) {
-    return respond(429, { error: 'Too many messages. Please try again later.' }, origin);
+  const limits = [
+    { key: ipRateLimitKey, window: 60, maximum: 5 },
+    { key: rateLimitKey, window: 900, maximum: 3 },
+    { key: globalRateLimitKey, window: 900, maximum: 100 },
+  ];
+  for (const limit of limits) {
+    const { data: allowed, error: rateLimitError } = await db.rpc('check_portfolio_contact_rate_limit', {
+      p_key_hash: limit.key,
+      p_window_seconds: limit.window,
+      p_max_requests: limit.maximum,
+    });
+    if (rateLimitError) {
+      console.error('Contact rate-limit check failed', { code: rateLimitError.code });
+      return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+    }
+    if (allowed !== true) {
+      return respond(429, { error: 'Too many messages. Please try again later.' }, origin);
+    }
   }
 
   const { error: insertError } = await db
