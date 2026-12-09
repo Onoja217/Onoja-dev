@@ -100,6 +100,13 @@ BEGIN
      OR has_table_privilege('authenticated', 'public.portfolio_contact_rate_limits', 'DELETE') THEN
     RAISE EXCEPTION 'authenticated unexpectedly has access to portfolio_contact_rate_limits';
   END IF;
+  IF has_table_privilege('anon', 'public.portfolio_contact_request_nonces', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.portfolio_contact_request_nonces', 'INSERT') THEN
+    RAISE EXCEPTION 'public roles unexpectedly can insert contact replay nonces';
+  END IF;
+  IF NOT has_table_privilege('service_role', 'public.portfolio_contact_request_nonces', 'INSERT') THEN
+    RAISE EXCEPTION 'service_role is missing INSERT on contact replay nonces';
+  END IF;
 END
 $assertions$;
 SQL
