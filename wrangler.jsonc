@@ -1,10 +1,25 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "onoja-dev",
+  "main": "workers/contact-proxy/src/index.ts",
   "compatibility_date": "2026-10-28",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application"
+  },
+  "unsafe": {
+    "bindings": [
+      {
+        "name": "CONTACT_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "2026120501",
+        "simple": {
+          "limit": 5,
+          "period": 60
+        }
+      }
+    ]
   },
   "previews": {}
 }
