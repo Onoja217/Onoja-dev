@@ -68,6 +68,15 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'public.check_portfolio_contact_rate_limit(text,integer,integer)', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot execute the rate-limit function';
   END IF;
+  IF has_function_privilege('anon', 'public.cleanup_portfolio_contact_rate_limits()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon unexpectedly can execute contact cleanup';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.cleanup_portfolio_contact_rate_limits()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated unexpectedly can execute contact cleanup';
+  END IF;
+  IF NOT has_function_privilege('service_role', 'public.cleanup_portfolio_contact_rate_limits()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role cannot execute contact cleanup';
+  END IF;
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.portfolio_contact_rate_limits'::regclass) THEN
     RAISE EXCEPTION 'portfolio_contact_rate_limits must have RLS enabled';
   END IF;
