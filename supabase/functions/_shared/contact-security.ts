@@ -127,3 +127,78 @@ export async function portfolioRateLimitKey(
     byte.toString(16).padStart(2, '0')
   ).join('');
 }
+
+
+export type PortfolioProxyVerification =
+  | { ok: true; clientIp: string; nonceHash: string }
+  | { ok: false };
+
+export function isTurnstileHostnameAllowed(hostname: string, configured?: string): boolean {
+  const allowed = (configured ?? "onoja.is-a.dev,onoja-dev-portfolio.pages.dev,localhost")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return allowed.includes(hostname.trim().toLowerCase());
+}
+
+/**
+ * Verify the Cloudflare Worker signature over the exact request bytes.
+ * Client identity is accepted only after this HMAC succeeds; forwarded headers
+ * supplied by a browser are never treated as trusted identity.
+ */
+export async function verifyPortfolioProxyRequest(
+  request: Request,
+  secret: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): Promise<PortfolioProxyVerification> {
+  const timestamp = request.headers.get("x-portfolio-worker-timestamp") ?? "";
+  const signature = request.headers.get("x-portfolio-worker-signature") ?? "";
+  const nonce = request.headers.get("x-portfolio-worker-nonce") ?? "";
+  const clientIp = request.headers.get("x-portfolio-client-ip") ?? "";
+
+  if (
+    !secret || secret.length < 32 ||
+    !/^\\d{10}$/.test(timestamp) ||
+    Math.abs(nowSeconds - Number(timestamp)) > 300 ||
+    !/^[0-9a-f]{64}$/i.test(signature) ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(nonce) ||
+    !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)
+  ) return { ok: false };
+
+  try {
+    const body = await request.arrayBuffer();
+    if (body.byteLength > 8192) return { ok: false };
+    const bodyHash = await crypto.subtle.digest("SHA-256", body);
+    const bodyHashHex = Array.from(new Uint8Array(bodyHash), (byte) =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    const signatureBytes = new Uint8Array(
+      signature.match(/.{2}/g)!.map((byte) => Number.parseInt(byte, 16)),
+    );
+    const valid = await crypto.subtle.verify(
+      "HMAC",
+      key,
+      signatureBytes,
+      new TextEncoder().encode(`${timestamp}.${clientIp}.${nonce}.${bodyHashHex}`),
+    );
+    if (!valid) return { ok: false };
+
+    const nonceDigest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(nonce.toLowerCase()),
+    );
+    const nonceHash = Array.from(new Uint8Array(nonceDigest), (byte) =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
+    return { ok: true, clientIp: clientIp.toLowerCase(), nonceHash };
+  } catch {
+    return { ok: false };
+  }
+}
