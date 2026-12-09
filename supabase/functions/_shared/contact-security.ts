@@ -158,7 +158,7 @@ export async function verifyPortfolioProxyRequest(
 
   if (
     !secret || secret.length < 32 ||
-    !/^\\d{10}$/.test(timestamp) ||
+    !/^\d{10}$/.test(timestamp) ||
     Math.abs(nowSeconds - Number(timestamp)) > 300 ||
     !/^[0-9a-f]{64}$/i.test(signature) ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(nonce) ||
