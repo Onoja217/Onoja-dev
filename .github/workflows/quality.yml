@@ -57,6 +57,9 @@ jobs:
             }
           '
 
+      - name: Enforce dependency audit threshold
+        run: npm audit --audit-level=high
+
       - name: Upload dependency vulnerability report
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
