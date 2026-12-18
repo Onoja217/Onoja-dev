@@ -1,0 +1,58 @@
+name: Dependency Lockfile Remediation
+
+# This workflow produces a reviewable candidate artifact only.
+# It must never push or commit generated dependency files automatically.
+
+on:
+  pull_request:
+    branches: [security/portfolio-contact-p0-implementation]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the PR head branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Refresh compatible dependency versions and apply advisory fixes
+        run: |
+          npm update --package-lock-only
+          npm audit fix
+          git diff --exit-code -- package.json
+
+      - name: Reinstall exactly from the candidate lockfile
+        run: npm ci
+
+      - name: Require a clean dependency audit
+        run: npm audit --audit-level=low
+
+      - name: Run project checks against the candidate dependency tree
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Upload candidate manifest and lockfile for manual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-remediation-lockfile
+          path: |
+            package.json
+            package-lock.json
+          if-no-files-found: error
+          retention-days: 3
