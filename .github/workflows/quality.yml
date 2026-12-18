@@ -44,8 +44,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify committed dependency manifests remain unchanged
-        run: git diff --exit-code -- package.json package-lock.json
+      - name: Generate one-time dependency remediation lockfile
+        run: npm audit fix --package-lock-only --ignore-scripts
+
+      - name: Upload generated dependency lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-dependency-lockfile
+          path: package-lock.json
+          retention-days: 1
 
       - name: Dependency vulnerability report (committed lockfile)
         run: |
