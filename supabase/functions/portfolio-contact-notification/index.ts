@@ -3,6 +3,7 @@ import {
   isTurnstileHostnameAllowed,
   portfolioRateLimitKey,
   readBoundedJsonObject,
+  runPortfolioPreVerificationChecks,
   verifyPortfolioProxyRequest,
   verifyPortfolioTurnstile,
 } from '../_shared/contact-security.ts';
@@ -137,20 +138,12 @@ Deno.serve(async (request: Request) => {
     return respond(403, { error: 'Contact verification is not configured for this hostname.' }, origin);
   }
 
-  const challengeValid = await verifyPortfolioTurnstile(
-    turnstileToken,
-    turnstileSecret,
-    requestHostname,
-    TURNSTILE_ACTION,
-  );
-  if (!challengeValid) {
-    return respond(403, { error: 'Bot verification failed. Please complete the challenge again.' }, origin);
-  }
-
   const db = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // Persist the signed nonce before the external challenge call so a replay
+  // cannot repeatedly consume Siteverify capacity.
   const { error: nonceError } = await db
     .from('portfolio_contact_request_nonces')
     .insert({
@@ -165,36 +158,54 @@ Deno.serve(async (request: Request) => {
     return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
   }
 
-  let rateLimitKey: string;
-  let ipRateLimitKey: string;
-  let globalRateLimitKey: string;
-  try {
-    rateLimitKey = await portfolioRateLimitKey(rateLimitSalt, email);
-    ipRateLimitKey = await portfolioRateLimitKey(rateLimitSalt, 'ip:' + proxyVerification.clientIp);
-    globalRateLimitKey = await portfolioRateLimitKey(rateLimitSalt, 'global');
-  } catch {
-    console.error('Contact rate-limit key could not be created');
+  const preVerification = await runPortfolioPreVerificationChecks(
+    (key, windowSeconds, maximum) => db.rpc('check_portfolio_contact_rate_limit', {
+      p_key_hash: key,
+      p_window_seconds: windowSeconds,
+      p_max_requests: maximum,
+    }),
+    rateLimitSalt,
+    proxyVerification.clientIp,
+    () => verifyPortfolioTurnstile(
+      turnstileToken,
+      turnstileSecret,
+      requestHostname,
+      TURNSTILE_ACTION,
+    ),
+  );
+  if (!preVerification.ok) {
+    if (preVerification.reason === 'rate-limited') {
+      return respond(429, { error: 'Too many messages. Please try again later.' }, origin);
+    }
+    if (preVerification.reason === 'challenge-failed') {
+      return respond(403, { error: 'Bot verification failed. Please complete the challenge again.' }, origin);
+    }
+    console.error('Contact pre-verification abuse control failed');
     return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
   }
 
-  const limits = [
-    { key: ipRateLimitKey, window: 60, maximum: 5 },
-    { key: rateLimitKey, window: 900, maximum: 3 },
-    { key: globalRateLimitKey, window: 900, maximum: 100 },
-  ];
-  for (const limit of limits) {
-    const { data: allowed, error: rateLimitError } = await db.rpc('check_portfolio_contact_rate_limit', {
-      p_key_hash: limit.key,
-      p_window_seconds: limit.window,
-      p_max_requests: limit.maximum,
-    });
-    if (rateLimitError) {
-      console.error('Contact rate-limit check failed', { code: rateLimitError.code });
-      return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-    }
-    if (allowed !== true) {
-      return respond(429, { error: 'Too many messages. Please try again later.' }, origin);
-    }
+  // Email-specific throttling remains after successful Turnstile verification.
+  let rateLimitKey: string;
+  try {
+    rateLimitKey = await portfolioRateLimitKey(rateLimitSalt, email);
+  } catch {
+    console.error('Contact email rate-limit key could not be created');
+    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+  }
+  const { data: emailAllowed, error: emailRateLimitError } = await db.rpc(
+    'check_portfolio_contact_rate_limit',
+    {
+      p_key_hash: rateLimitKey,
+      p_window_seconds: 900,
+      p_max_requests: 3,
+    },
+  );
+  if (emailRateLimitError) {
+    console.error('Contact email rate-limit check failed', { code: emailRateLimitError.code });
+    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+  }
+  if (emailAllowed !== true) {
+    return respond(429, { error: 'Too many messages. Please try again later.' }, origin);
   }
 
   const { error: insertError } = await db

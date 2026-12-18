@@ -41,23 +41,13 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Regenerate lockfile with patched transitive dependency override
-        run: npm install --package-lock-only --ignore-scripts
-
       - name: Install dependencies
         run: npm ci
 
-      - name: Apply compatible dependency security updates (high-severity gate)
-        run: npm audit fix --audit-level=high
+      - name: Verify committed dependency manifests remain unchanged
+        run: git diff --exit-code -- package.json package-lock.json
 
-      - name: Export patched dependency lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: dependency-lockfile-remediation
-          path: package-lock.json
-          retention-days: 1
-
-      - name: Dependency vulnerability report
+      - name: Dependency vulnerability report (committed lockfile)
         run: |
           npm audit --json > npm-audit.json || true
           node --input-type=module -e '

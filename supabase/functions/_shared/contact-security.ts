@@ -129,6 +129,59 @@ export async function portfolioRateLimitKey(
 }
 
 
+/**
+ * Apply cheap gateway-authenticated abuse controls before spending a Turnstile
+ * Siteverify request. The caller supplies the database RPC and challenge
+ * verifier so this ordering can be regression-tested without network access.
+ */
+export type PortfolioRateLimitCheck = (
+  key: string,
+  windowSeconds: number,
+  maximum: number,
+) => Promise<{ data: unknown; error: unknown }>;
+
+export type PortfolioPreVerificationResult =
+  | { ok: true }
+  | { ok: false; reason: "rate-limited" | "unavailable" | "challenge-failed" };
+
+export async function runPortfolioPreVerificationChecks(
+  checkRateLimit: PortfolioRateLimitCheck,
+  salt: string,
+  clientIp: string,
+  verifyChallenge: () => Promise<boolean>,
+): Promise<PortfolioPreVerificationResult> {
+  let ipKey: string;
+  let globalKey: string;
+  try {
+    ipKey = await portfolioRateLimitKey(salt, "ip:" + clientIp);
+    globalKey = await portfolioRateLimitKey(salt, "global");
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  const limits = [
+    { key: ipKey, window: 60, maximum: 5 },
+    { key: globalKey, window: 900, maximum: 100 },
+  ];
+  for (const limit of limits) {
+    try {
+      const result = await checkRateLimit(limit.key, limit.window, limit.maximum);
+      if (result.error) return { ok: false, reason: "unavailable" };
+      if (result.data !== true) return { ok: false, reason: "rate-limited" };
+    } catch {
+      return { ok: false, reason: "unavailable" };
+    }
+  }
+
+  try {
+    return await verifyChallenge()
+      ? { ok: true }
+      : { ok: false, reason: "challenge-failed" };
+  } catch {
+    return { ok: false, reason: "challenge-failed" };
+  }
+}
+
 export type PortfolioProxyVerification =
   | { ok: true; clientIp: string; nonceHash: string }
   | { ok: false };
