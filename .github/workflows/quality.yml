@@ -41,9 +41,6 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
-
       - name: Generate one-time dependency remediation lockfile
         run: npm install --package-lock-only --ignore-scripts && npm audit fix --package-lock-only --ignore-scripts
 
@@ -53,6 +50,9 @@ jobs:
           name: generated-dependency-lockfile
           path: package-lock.json
           retention-days: 1
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Dependency vulnerability report (committed lockfile)
         run: |
