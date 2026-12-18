@@ -185,27 +185,38 @@ Deno.serve(async (request: Request) => {
   }
 
   // Email-specific throttling remains after successful Turnstile verification.
-  let rateLimitKey: string;
+  let emailRateLimitKey: string;
+  let globalRateLimitKey: string;
   try {
-    rateLimitKey = await portfolioRateLimitKey(rateLimitSalt, email);
+    emailRateLimitKey = await portfolioRateLimitKey(rateLimitSalt, email);
+    globalRateLimitKey = await portfolioRateLimitKey(rateLimitSalt, 'global');
   } catch {
-    console.error('Contact email rate-limit key could not be created');
+    console.error('Contact post-verification rate-limit keys could not be created');
     return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
   }
-  const { data: emailAllowed, error: emailRateLimitError } = await db.rpc(
-    'check_portfolio_contact_rate_limit',
-    {
-      p_key_hash: rateLimitKey,
-      p_window_seconds: 900,
-      p_max_requests: 3,
-    },
-  );
-  if (emailRateLimitError) {
-    console.error('Contact email rate-limit check failed', { code: emailRateLimitError.code });
-    return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
-  }
-  if (emailAllowed !== true) {
-    return respond(429, { error: 'Too many messages. Please try again later.' }, origin);
+  const postVerificationLimits = [
+    { key: emailRateLimitKey, window: 900, maximum: 3, label: 'email' },
+    { key: globalRateLimitKey, window: 900, maximum: 100, label: 'global' },
+  ];
+  for (const limit of postVerificationLimits) {
+    const { data: allowed, error: rateLimitError } = await db.rpc(
+      'check_portfolio_contact_rate_limit',
+      {
+        p_key_hash: limit.key,
+        p_window_seconds: limit.window,
+        p_max_requests: limit.maximum,
+      },
+    );
+    if (rateLimitError) {
+      console.error('Contact post-verification rate-limit check failed', {
+        code: rateLimitError.code,
+        dimension: limit.label,
+      });
+      return respond(503, { error: 'Contact service is temporarily unavailable.' }, origin);
+    }
+    if (allowed !== true) {
+      return respond(429, { error: 'Too many messages. Please try again later.' }, origin);
+    }
   }
 
   const { error: insertError } = await db

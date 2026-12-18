@@ -159,9 +159,12 @@ export async function runPortfolioPreVerificationChecks(
     return { ok: false, reason: "unavailable" };
   }
 
+  // Keep the pre-Siteverify aggregate guard to a one-second burst window.
+  // Invalid challenges can consume this short window, but cannot lock out
+  // legitimate submissions for the full 15-minute successful-submit window.
   const limits = [
     { key: ipKey, window: 60, maximum: 5 },
-    { key: globalKey, window: 900, maximum: 100 },
+    { key: globalKey, window: 1, maximum: 20 },
   ];
   for (const limit of limits) {
     try {

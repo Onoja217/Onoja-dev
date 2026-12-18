@@ -140,6 +140,23 @@ reset=$("${psql_base[@]}" -qAt -c "SET ROLE service_role; SELECT public.check_po
   exit 1
 }
 
+# The pre-verification aggregate burst guard permits 20 attempts in one
+# second and rejects the 21st; its short window avoids a long lockout when
+# requests fail Turnstile verification.
+preverify_burst_key="$(printf 'd%.0s' {1..64})"
+for attempt in $(seq 1 20); do
+  allowed="$(${psql_base[@]} -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit('$preverify_burst_key', 1, 20);")"
+  [[ "$allowed" == "t" ]] || {
+    echo "ERROR: pre-verification burst request $attempt was unexpectedly denied" >&2
+    exit 1
+  }
+done
+burst_denied="$(${psql_base[@]} -qAt -c "SET ROLE service_role; SELECT public.check_portfolio_contact_rate_limit('$preverify_burst_key', 1, 20);")"
+[[ "$burst_denied" == "f" ]] || {
+  echo "ERROR: pre-verification burst limit did not reject request 21" >&2
+  exit 1
+}
+
 # Concurrent calls for one key must allow exactly three of twelve requests.
 results="$(mktemp)"
 trap 'rm -f "$results"' EXIT

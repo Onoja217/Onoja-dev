@@ -40,8 +40,24 @@ test('aggregate limit rejection prevents a Turnstile Siteverify call', async () 
   assert.deepEqual(result, { ok: false, reason: 'rate-limited' });
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[0].slice(1), [60, 5]);
-  assert.deepEqual(calls[1].slice(1), [900, 100]);
+  assert.deepEqual(calls[1].slice(1), [1, 20]);
   assert.equal(challengeCalls, 0);
+});
+
+test('the pre-verification aggregate guard is a short burst limit, not a long lockout', async () => {
+  const calls = [];
+  const result = await runPortfolioPreVerificationChecks(
+    async (...args) => {
+      calls.push(args);
+      return { data: true, error: null };
+    },
+    salt,
+    clientIp,
+    async () => true,
+  );
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(calls.map((call) => call.slice(1)), [[60, 5], [1, 20]]);
 });
 
 test('Turnstile is called only after both IP and aggregate limits allow the request', async () => {
