@@ -4,11 +4,9 @@ on:
   pull_request:
   push:
     branches: [main, security/portfolio-contact-p0-implementation]
-  workflow_dispatch:
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 concurrency:
   group: portfolio-quality-${{ github.workflow }}-${{ github.ref }}
@@ -43,32 +41,7 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Generate one-time dependency remediation lockfile
-        run: |
-          npm install --package-lock-only --ignore-scripts
-          npm audit fix --package-lock-only --ignore-scripts || true
-
-      - name: Upload generated dependency lockfile for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-dependency-lockfile
-          path: package-lock.json
-          retention-days: 1
-
-      - name: Commit verified dependency lockfile and dispatch exact-SHA checks
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(deps): commit audited dependency lockfile"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-            gh workflow run quality.yml --ref "${GITHUB_REF_NAME}"
-          fi
-
-      - name: Install dependencies
+      - name: Install dependencies from committed lockfile
         run: npm ci
 
       - name: Dependency vulnerability report (committed lockfile)
