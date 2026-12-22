@@ -7,7 +7,7 @@ set -Eeuo pipefail
 
 function_url="\${SUPABASE_FUNCTION_URL%/}/functions/v1/portfolio-contact-notification"
 proxy_url="\${CONTACT_PROXY_URL%/}/api/contact"
-origin="https://onoja.is-a.dev"
+origin="$(node -e 'process.stdout.write(new URL(process.argv[1]).origin)' "$CONTACT_PROXY_URL")"
 payload='{"name":"Gateway integration test","email":"gateway-test@example.invalid","subject":"Gateway authentication test","message":"This synthetic message verifies the contact gateway authentication path.","turnstileToken":"invalid-gateway-integration-token","website":""}'
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
