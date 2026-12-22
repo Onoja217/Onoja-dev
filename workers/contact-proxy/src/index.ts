@@ -102,7 +102,7 @@ export default {
       const secret = env.CONTACT_PROXY_HMAC_SECRET, baseUrl = env.SUPABASE_FUNCTION_URL, publishableKey = env.SUPABASE_PUBLISHABLE_KEY;
       if (!secret || secret.length < 32 || !baseUrl || !publishableKey) return json(503, "Contact gateway is not configured");
       let target: URL; try { target = new URL(baseUrl); } catch { return json(503, "Contact gateway is not configured"); }
-      if (target.protocol !== "https:" || !target.hostname.endsWith(".supabase.co")) return json(503, "Contact gateway is not configured");
+      if (target.protocol !== "https:" || target.hostname !== "lftcsnanwsiwbzbwfouy.supabase.co" || target.port !== "" || target.username !== "" || target.password !== "") return json(503, "Contact gateway is not configured");
       const clientIp = request.headers.get("cf-connecting-ip");
       if (!clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) return json(503, "Trusted client identity is unavailable");
       try { const limit = await env.CONTACT_RATE_LIMITER.limit({ key: "portfolio-contact-replay-probe:" + clientIp.toLowerCase() }); if (!limit.success) return json(429, "Replay probe rate limit exceeded"); } catch { return json(503, "Contact abuse protection is temporarily unavailable"); }
