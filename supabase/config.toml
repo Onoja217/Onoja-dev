@@ -1,0 +1,6 @@
+[functions.portfolio-contact-notification]
+# This function authenticates requests with the Cloudflare Worker's HMAC
+# signature. The function handler must receive requests without a Supabase
+# user JWT so it can verify that signature itself. Do not change this setting
+# globally or for unrelated functions.
+verify_jwt = false
