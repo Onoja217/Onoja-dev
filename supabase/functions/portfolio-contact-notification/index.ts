@@ -86,7 +86,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== 'POST') {
     return respond(405, { error: 'Method not allowed' }, origin);
   }
-  if (!origin || !allowedOrigins.has(origin)) {
+  if (!isAllowedOrigin(origin)) {
     return respond(403, { error: 'Origin not allowed' }, origin);
   }
   if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
