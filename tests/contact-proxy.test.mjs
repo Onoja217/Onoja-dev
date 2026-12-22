@@ -68,6 +68,27 @@ test('proxy fails closed when trusted client identity is missing despite forged 
   assert.equal(response.status, 503);
 });
 
+test('proxy accepts only the explicitly configured isolated workers.dev hostname', async () => {
+  const hostname = 'onoja-contact-security-test.onojamondayojonugba.workers.dev';
+  const request = new Request(`https://${hostname}/api/contact`, {
+    method: 'POST',
+    headers: {
+      origin: `https://${hostname}`,
+      'content-type': 'application/json',
+      'cf-connecting-ip': '203.0.113.12',
+    },
+    body: JSON.stringify({ name: 'Test visitor' }),
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{"success":true}', { status: 200 });
+  try {
+    const response = await worker.fetch(request, env({ CONTACT_TEST_HOSTNAME: hostname }));
+    assert.equal(response.status, 200);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('proxy rejects unapproved hostnames before contacting the Edge Function', async () => {
   const request = new Request('https://attacker.example/api/contact', {
     method: 'POST',
