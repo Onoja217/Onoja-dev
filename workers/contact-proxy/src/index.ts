@@ -5,6 +5,8 @@ export interface Env {
   SUPABASE_FUNCTION_URL: string;
   SUPABASE_PUBLISHABLE_KEY: string;
   CONTACT_LOCAL_DEV?: string;
+  // Configure only on the disposable security-test Worker.
+  CONTACT_TEST_HOSTNAME?: string;
 }
 
 const ALLOWED_HOSTNAMES = new Set([
@@ -103,7 +105,12 @@ export default {
       incomingUrl.protocol === "https:" &&
       ALLOWED_HOSTNAMES.has(incomingUrl.hostname) &&
       origin === incomingUrl.origin;
-    if (!localDevRequest && !productionRequest) return json(403, "Origin not allowed");
+    const isolatedTestRequest =
+      env.CONTACT_TEST_HOSTNAME === incomingUrl.hostname &&
+      incomingUrl.protocol === "https:" &&
+      incomingUrl.hostname.endsWith(".workers.dev") &&
+      origin === incomingUrl.origin;
+    if (!localDevRequest && !productionRequest && !isolatedTestRequest) return json(403, "Origin not allowed");
     if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
       return json(415, "Content-Type must be application/json");
     }
