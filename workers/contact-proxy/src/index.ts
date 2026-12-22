@@ -7,6 +7,7 @@ export interface Env {
   CONTACT_LOCAL_DEV?: string;
   // Configure only on the disposable security-test Worker.
   CONTACT_TEST_HOSTNAME?: string;
+  CONTACT_TEST_REPLAY_ENABLED?: string;
 }
 
 const ALLOWED_HOSTNAMES = new Set([
@@ -92,6 +93,29 @@ function json(status: number, message: string): Response {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const incomingUrl = new URL(request.url);
+    if (incomingUrl.pathname === "/__test/replay") {
+      const origin = request.headers.get("origin");
+      const enabled = env.CONTACT_TEST_REPLAY_ENABLED === "true" && Boolean(env.CONTACT_TEST_HOSTNAME) && incomingUrl.protocol === "https:" && incomingUrl.hostname === env.CONTACT_TEST_HOSTNAME && origin === incomingUrl.origin;
+      if (!enabled) return json(404, "Not found");
+      if (request.method !== "POST") return json(405, "Method not allowed");
+      if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return json(415, "Content-Type must be application/json");
+      const secret = env.CONTACT_PROXY_HMAC_SECRET, baseUrl = env.SUPABASE_FUNCTION_URL, publishableKey = env.SUPABASE_PUBLISHABLE_KEY;
+      if (!secret || secret.length < 32 || !baseUrl || !publishableKey) return json(503, "Contact gateway is not configured");
+      let target: URL; try { target = new URL(baseUrl); } catch { return json(503, "Contact gateway is not configured"); }
+      if (target.protocol !== "https:" || !target.hostname.endsWith(".supabase.co")) return json(503, "Contact gateway is not configured");
+      const clientIp = request.headers.get("cf-connecting-ip");
+      if (!clientIp || !/^[0-9a-fA-F:.]{2,45}$/.test(clientIp)) return json(503, "Trusted client identity is unavailable");
+      try { const limit = await env.CONTACT_RATE_LIMITER.limit({ key: "portfolio-contact-replay-probe:" + clientIp.toLowerCase() }); if (!limit.success) return json(429, "Replay probe rate limit exceeded"); } catch { return json(503, "Contact abuse protection is temporarily unavailable"); }
+      const body = await readBodyBounded(request); if (!body) return json(413, "Request body too large or unreadable");
+      const timestamp = Math.floor(Date.now() / 1000).toString(), nonce = crypto.randomUUID(), signature = await signBody(timestamp, clientIp, nonce, body, secret);
+      target.pathname = "/functions/v1/portfolio-contact-notification"; target.search = "";
+      const send = async (): Promise<{ status: number; body: string }> => {
+        try { const response = await fetch(target, { method: "POST", headers: { "Content-Type": "application/json", "Origin": origin!, "apikey": publishableKey, "x-portfolio-worker-timestamp": timestamp, "x-portfolio-worker-signature": signature, "x-portfolio-worker-nonce": nonce, "x-portfolio-client-ip": clientIp }, body, redirect: "manual", signal: AbortSignal.timeout(10000) }); return { status: response.status, body: await response.text() }; }
+        catch { return { status: 0, body: "Upstream request failed" }; }
+      };
+      const first = await send(), second = await send();
+      return new Response(JSON.stringify({ probe: "disposable-replay-protection", sameSignedRequest: true, first, second }), { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+    }
     if (incomingUrl.pathname !== "/api/contact") return env.ASSETS.fetch(request);
     if (request.method !== "POST") return json(405, "Method not allowed");
 
