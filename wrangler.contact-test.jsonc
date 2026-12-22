@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "onoja-contact-security-test",
+  "main": "workers/contact-proxy/src/index.ts",
+  "account_id": "91d34eb3e665e3d3eafd92d99dfe7bb7",
+  "compatibility_date": "2026-10-28",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "unsafe": {
+    "bindings": [
+      {
+        "name": "CONTACT_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "2026120606",
+        "simple": {
+          "limit": 5,
+          "period": 60
+        }
+      }
+    ]
+  },
+  "vars": {
+    "CONTACT_TEST_HOSTNAME": "onoja-contact-security-test.onojamondayojonugba.workers.dev",
+    "SUPABASE_FUNCTION_URL": "https://lftcsnanwsiwbzbwfouy.supabase.co/functions/v1/portfolio-contact-notification",
+    "SUPABASE_PUBLISHABLE_KEY": "SET_TO_DISPOSABLE_SUPABASE_PUBLISHABLE_KEY"
+  }
+}
