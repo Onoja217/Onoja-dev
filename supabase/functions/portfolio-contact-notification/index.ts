@@ -22,8 +22,22 @@ const headers = {
 };
 const TURNSTILE_ACTION = 'portfolio_contact';
 
+function isAllowedOrigin(origin: string | null): origin is string {
+  if (!origin) return false;
+  if (allowedOrigins.has(origin)) return true;
+  const testOrigin = Deno.env.get('CONTACT_TEST_ORIGIN');
+  if (!testOrigin || origin !== testOrigin) return false;
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === 'https:' &&
+      parsed.hostname.endsWith('.workers.dev') &&
+      parsed.origin === origin;
+  } catch {
+    return false;
+  }
+}
 function cors(origin: string | null) {
-  return origin && allowedOrigins.has(origin)
+  return isAllowedOrigin(origin)
     ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
     : {};
 }
@@ -55,7 +69,7 @@ Deno.serve(async (request: Request) => {
   const origin = request.headers.get('origin');
 
   if (request.method === 'OPTIONS') {
-    if (!origin || !allowedOrigins.has(origin)) {
+    if (!isAllowedOrigin(origin)) {
       return new Response(null, { status: 403 });
     }
     return new Response(null, {
