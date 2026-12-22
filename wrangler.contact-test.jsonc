@@ -26,6 +26,7 @@
   },
   "vars": {
     "CONTACT_TEST_HOSTNAME": "onoja-contact-security-test.onojamondayojonugba.workers.dev",
+    "CONTACT_TEST_REPLAY_ENABLED": "true",
     "SUPABASE_FUNCTION_URL": "https://lftcsnanwsiwbzbwfouy.supabase.co/functions/v1/portfolio-contact-notification",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_jrUElhJVvnfleWNtBNw9Dg_fOAaXCB3"
   }
